@@ -2,6 +2,13 @@
 
 LearnFlow works across coding agents and chat UIs. Most agents read [`AGENTS.md`](AGENTS.md) directly; the `skills/` folder holds the full behavior. Which files map to which host: [docs/agent-portability.md](docs/agent-portability.md).
 
+## GitHub Copilot CLI
+
+```bash
+copilot plugin marketplace add MohitAgarwal17/learnflow
+copilot plugin install learnflow@learnflow
+```
+
 ## Antigravity CLI & App
 
 ```bash

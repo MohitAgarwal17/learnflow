@@ -388,3 +388,24 @@ test('session notes travel with the bundle, and bad bundles are rejected', () =>
   assert.throws(() => load({ sessions: { '../../x.md': 'x' } }), /session file/);
   assert.throws(() => load({ roadmap: { weeks: 'oops' } }), /weeks/);
 });
+
+test('files written by another tool: same-day pass and new ids stay correct', () => {
+  const { env, run } = setup();
+  const file = path.join(env.root, 'courses', 'j', 'mistakes.json');
+  fs.writeFileSync(file, JSON.stringify({ items: [
+    { id: 'm-2', topic: 't', concept: 'c', mistake: 'x', status: 'needs_revision', passStreak: 1, lastPassDate: new Date().toISOString() },
+  ] }));
+  const pass = JSON.parse(run(['mistake', 'review', '--id', 'm-2', '--outcome', 'pass']));
+  assert.equal(pass.status, 'needs_revision');
+  assert.equal(JSON.parse(run(['mistake', 'add', '--topic', 'a', '--concept', 'b', '--mistake', 'd'])).id, 'm-3');
+});
+
+test('an unwritable profile folder gives a clear way out', () => {
+  const { env, run } = setup();
+  // A file where the folder should be makes every write fail, on any OS.
+  fs.mkdirSync(path.dirname(env.profileDir), { recursive: true });
+  fs.rmSync(env.profileDir, { recursive: true, force: true });
+  fs.writeFileSync(env.profileDir, '');
+  assert.throws(() => run(['profile', 'set', '--style', 'socratic']), /--local-profile/);
+  run(['profile', 'set', '--style', 'socratic', '--local-profile']);
+});

@@ -36,6 +36,8 @@ Prefer the `learnflow-state.js` script when it is installed. When writing by han
 - `mistakes.json`: `{ "items": [ { "id", "topic", "concept", "mistake", "severity", "status", "reviewCount", "passStreak", "lastPassDate" } ] }` (`status` is `needs_revision` or `resolved`)
 - `profile.json` (project `.learnflow/`, else `~/.learnflow/`): `{ "style", "depth", "explainBeforeCode", "requireAttemptFirst", "hintsBeforeSolution", "customRules" }`
 
+`lastPassDate` is `YYYY-MM-DD`. A mistake is `resolved` after passes on 2 different days; a fail resets `passStreak` to 0. New mistake ids are `m-<highest number + 1>`. Lesson notes go in `sessions/week-<w>-day-<d>.md`.
+
 When changing a roadmap, completed days keep their week, day and title.
 
 ## Commands
