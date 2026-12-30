@@ -347,3 +347,44 @@ test('bad flag values, look-alike topics and local profiles', () => {
   run(['profile', 'set', '--rule', 'mine']);
   assert.deepEqual(JSON.parse(run(['profile', 'set', '--local-profile', '--depth', 'deep'])).customRules, ['mine']);
 });
+
+test('files with a byte order mark are accepted', () => {
+  const { env, run, done } = setup();
+  const file = path.join(env.base, 'bom.json');
+  fs.writeFileSync(file, '\uFEFF' + JSON.stringify({ weeks: [{ week: 1, days: [{ day: 1, title: 'DI' }] }] }));
+  run(['roadmap', 'set', '--file', file]);
+  assert.equal(done(), 1);
+});
+
+test('--force keeps details that were not passed', () => {
+  const { run } = setup();
+  const init = (...extra) => JSON.parse(run(['course', 'init', '--slug', 'j', '--topic', 'Java', '--project', 'Judge', ...extra]));
+  init('--force', '--level', 'advanced', '--hours', '3');
+  const course = init('--force', '--deadline', '3 weeks');
+  assert.deepEqual([course.level, course.hoursPerDay, course.deadline], ['advanced', 3, '3 weeks']);
+});
+
+test('slugs keep non-Latin topics apart', () => {
+  const { run } = setup();
+  const slug = (topic) => JSON.parse(run(['course', 'init', '--topic', topic, '--project', 'App'])).slug;
+  assert.notEqual(slug('जावा'), slug('पायथन'));
+  assert.equal(slug('Spring + JPA'), 'spring-jpa-app');
+});
+
+test('unknown options are rejected', () => {
+  const { run } = setup();
+  assert.throws(() => run(['status', '--slugg', 'j']), /Unknown option/);
+});
+
+test('session notes travel with the bundle, and bad bundles are rejected', () => {
+  const { env, run } = setup();
+  run(['day', 'complete', '--week', '1', '--day', '2', '--summary', 'my notes']);
+  const bundle = JSON.parse(run(['export']));
+  const load = (changes) => run(['import', '--file', '-', '--force'], { input: JSON.stringify({ ...bundle, ...changes }) });
+  const notes = path.join(env.root, 'courses', 'j', 'sessions', 'week-1-day-2.md');
+  fs.rmSync(notes);
+  load({});
+  assert.match(fs.readFileSync(notes, 'utf8'), /my notes/);
+  assert.throws(() => load({ sessions: { '../../x.md': 'x' } }), /session file/);
+  assert.throws(() => load({ roadmap: { weeks: 'oops' } }), /weeks/);
+});
