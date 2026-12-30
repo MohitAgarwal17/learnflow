@@ -71,3 +71,13 @@ test('the script path written in the skills really exists', () => {
   }
   assert.equal(found, 6);
 });
+
+test('every option the skills tell the AI to use is accepted by the script', () => {
+  const script = fs.readFileSync(path.join(root, 'scripts/learnflow-state.js'), 'utf8');
+  for (const name of skillNames) {
+    const text = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
+    for (const [, flag] of text.matchAll(/(?<![\w-])--([a-z][a-z-]*)/g)) {
+      assert.ok(script.includes(`'${flag}'`), `${name}: --${flag}`);
+    }
+  }
+});

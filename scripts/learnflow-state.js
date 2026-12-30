@@ -90,20 +90,24 @@ function fail(msg) {
 
 function slugify(text) {
   const slug = String(text || '')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/\+/g, 'p')
-    .replace(/#/g, '-sharp')
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/\+\+/g, 'pp')
+    .replace(/([a-z])#/g, '$1-sharp')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   if (!slug) fail('Invalid or empty course slug');
   return slug;
 }
 
+// Windows tools often prefix files with a byte order mark, which JSON.parse rejects.
+const parseJson = (raw) => JSON.parse(raw.replace(/^\uFEFF/, ''));
+
 function readJson(filePath, fallback = null) {
   if (!fs.existsSync(filePath)) return fallback;
   const raw = fs.readFileSync(filePath, 'utf8');
   try {
-    return JSON.parse(raw);
+    return parseJson(raw);
   } catch (err) {
     fail(`Corrupted JSON in ${filePath}: ${err.message}`);
   }
@@ -113,7 +117,7 @@ function readJsonInput(fileFlag) {
   if (fileFlag === '-') {
     const raw = fs.readFileSync(0, 'utf8');
     try {
-      return JSON.parse(raw);
+      return parseJson(raw);
     } catch (err) {
       fail(`Invalid JSON on stdin: ${err.message}`);
     }
@@ -151,6 +155,11 @@ function parsePositiveNum(val, flagName) {
 
 const BOOL_FLAGS = ['force', 'reset', 'local-profile', 'clear-rules', 'resolve', 'explain-before-code', 'attempt-first', 'hints'];
 
+const VALUE_FLAGS = [
+  'root', 'profile-dir', 'style', 'depth', 'rule', 'topic', 'project', 'slug', 'level', 'hours', 'days-per-week',
+  'deadline', 'file', 'week', 'day', 'note', 'summary', 'concept', 'mistake', 'severity', 'id', 'outcome', 'out',
+];
+
 function parseArgs(argv) {
   const positionals = [];
   const flags = {};
@@ -161,6 +170,7 @@ function parseArgs(argv) {
       continue;
     }
     const key = arg.slice(2);
+    if (!BOOL_FLAGS.includes(key) && !VALUE_FLAGS.includes(key)) fail(`Unknown option ${arg}`);
     const next = argv[i + 1];
     const hasValue = next !== undefined && !next.startsWith('--');
     if (hasValue) i++;
@@ -289,16 +299,17 @@ function initCourse(paths, flags) {
   }
 
   const now = new Date().toISOString();
+  const old = (!flags.reset && readJson(courseFile)) || {};
   const course = {
     version: 1,
     slug,
     topic,
     project,
-    level: flags.level || 'beginner',
-    hoursPerDay: flags.hours !== undefined ? parsePositiveNum(flags.hours, '--hours') : 1.5,
-    daysPerWeek: flags['days-per-week'] !== undefined ? parsePositiveInt(flags['days-per-week'], '--days-per-week') : 5,
-    deadline: flags.deadline || '',
-    createdAt: now,
+    level: flags.level || old.level || 'beginner',
+    hoursPerDay: flags.hours !== undefined ? parsePositiveNum(flags.hours, '--hours') : old.hoursPerDay || 1.5,
+    daysPerWeek: flags['days-per-week'] !== undefined ? parsePositiveInt(flags['days-per-week'], '--days-per-week') : old.daysPerWeek || 5,
+    deadline: flags.deadline ?? old.deadline ?? '',
+    createdAt: old.createdAt || now,
     updatedAt: now,
   };
 
@@ -553,6 +564,16 @@ function getStatus(paths, flags) {
   };
 }
 
+// Only these names are read or written, so a bundle cannot write outside sessions/.
+const SESSION_FILE = /^week-\d+-day-\d+\.md$/;
+
+function readSessions(dir) {
+  const folder = path.join(dir, 'sessions');
+  if (!fs.existsSync(folder)) return {};
+  const names = fs.readdirSync(folder).filter((n) => SESSION_FILE.test(n));
+  return Object.fromEntries(names.map((n) => [n, fs.readFileSync(path.join(folder, n), 'utf8')]));
+}
+
 function exportBundle(paths, flags) {
   const slug = resolveSlug(paths, flags.slug);
   const dir = paths.courseDir(slug);
@@ -568,6 +589,7 @@ function exportBundle(paths, flags) {
     roadmap: readJson(path.join(dir, 'roadmap.json')),
     progress: readJson(path.join(dir, 'progress.json')),
     mistakes: readJson(path.join(dir, 'mistakes.json')),
+    sessions: readSessions(dir),
   };
   if (flags.out) writeJsonAtomic(path.resolve(flags.out), bundle);
   return bundle;
@@ -579,7 +601,8 @@ function importBundle(paths, flags) {
   if (!bundle || !bundle.course || !bundle.course.slug || !bundle.course.topic || !bundle.course.project) {
     fail('Invalid LearnFlow export bundle: course.slug, topic, and project are required');
   }
-  if (bundle.roadmap && Array.isArray(bundle.roadmap.weeks) && bundle.roadmap.weeks.length > 0) {
+  const weeks = bundle.roadmap?.weeks;
+  if (bundle.roadmap && !(Array.isArray(weeks) && weeks.length === 0)) {
     validateRoadmapPayload(bundle.roadmap);
   }
   const slug = slugify(bundle.course.slug);
@@ -595,6 +618,11 @@ function importBundle(paths, flags) {
     fail(`Course "${slug}" already exists. Pass --force to replace it with the bundle.`);
   }
 
+  const sessions = Object.entries(bundle.sessions || {});
+  if (!sessions.every(([n, text]) => SESSION_FILE.test(n) && typeof text === 'string')) {
+    fail('Invalid bundle: unexpected session file');
+  }
+
   const current = loadProfile(paths)._path;
   const profileKept = fs.existsSync(current) && !flags.force;
   if (bundle.profile && !profileKept) writeJsonAtomic(current, bundle.profile);
@@ -602,6 +630,8 @@ function importBundle(paths, flags) {
   writeJsonAtomic(path.join(dir, 'roadmap.json'), bundle.roadmap || { version: 1, slug, weeks: [] });
   writeJsonAtomic(path.join(dir, 'progress.json'), progress);
   writeJsonAtomic(path.join(dir, 'mistakes.json'), mistakes);
+  if (sessions.length) fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
+  for (const [name, text] of sessions) fs.writeFileSync(path.join(dir, 'sessions', name), text, 'utf8');
   writeJsonAtomic(paths.activePath, { slug, updatedAt: new Date().toISOString() });
   return { imported: slug, profileKept };
 }
