@@ -2,5 +2,8 @@
   "name": "learnflow",
   "version": "0.1.0",
   "description": "Personalized learn-by-building AI mentor: persistent roadmaps, daily hands-on lessons, code review, testing, and spaced revision.",
-  "license": "MIT"
+  "license": "MIT",
+  "author": {
+    "name": "Mohit Agarwal"
+  }
 }

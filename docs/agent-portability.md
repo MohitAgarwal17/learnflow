@@ -8,7 +8,7 @@ LearnFlow follows Ponytail's adapter rule: `skills/` and `AGENTS.md` hold the si
 |------|-------|-------|
 | Antigravity CLI / App | `plugin.json`, `rules/AGENTS.md`, `skills/`, `commands/` | `agy plugin install` installs skills, converts `commands/*.toml`, and loads `rules/AGENTS.md`. |
 | Antigravity IDE | `AGENTS.md`, `.agents/rules/learnflow.md` | Reads `AGENTS.md` at repo root or `.agents/rules/` as always-on rules. |
-| Claude Code | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `skills/`, `commands/` | Installs skills and slash commands. |
+| Claude Code | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `skills/` | Skills double as slash commands. |
 | Codex | `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `skills/`, `AGENTS.md` | Loads `AGENTS.md` + `skills/`. |
 | Gemini CLI / Qwen Code | `gemini-extension.json`, `AGENTS.md`, `commands/`, `skills/` | `contextFileName` points at `AGENTS.md`; reuses `commands/*.toml` and `skills/`. |
 | OpenCode | `.opencode/command/`, `skills/`, `AGENTS.md` | Registers `/learnflow*` commands and auto-loads `AGENTS.md`. |

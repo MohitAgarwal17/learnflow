@@ -15,11 +15,9 @@ and never regenerate a roadmap that already exists.
 
 ## 1. Load state first
 
-- Locate `learnflow-state.js` in this skill's plugin directory (for example
-  `~/.gemini/config/plugins/learnflow/scripts/learnflow-state.js`,
-  `${CLAUDE_PLUGIN_ROOT}/scripts/learnflow-state.js`, or `./scripts/learnflow-state.js`
-  when inside the LearnFlow repo) and run `node "<script>" status` from the
-  learner's project root (so `.learnflow/` lives in their project). If you have
+- The state script is `../../scripts/learnflow-state.js`, resolved from the
+  folder holding this SKILL.md. Run `node "<script>" status` from the
+  learner's project (so `.learnflow/` lives in their project). If you have
   only file tools, read `.learnflow/` and `~/.learnflow/profile.json` directly.
 - If you are in a chat-only tool without disk access, ask the learner for
   their exported LearnFlow JSON (or check if they pasted it).
@@ -44,7 +42,8 @@ Ask only what is missing in one short message:
 
 Then create the course (`course init`) and week/day roadmap (`roadmap set`),
 saving `.learnflow/courses/<slug>/`. Never overwrite an existing course unless
-the learner explicitly asks to start over.
+the learner explicitly asks to start over; then run `course init --reset` with
+its `--slug` (from `course list`), topic and project (old data moves to `.learnflow/backups/`).
 
 ## 3. Core rules
 

@@ -31,6 +31,19 @@ Follow the learner's `profile.json` settings. When no custom style is set, use t
 8. **Check**: ask 1–3 recall/why questions before marking the day complete.
 9. **Save**: record day completion and any weak topics (`needs_revision`), then show the next step.
 
+## Saved files
+
+Prefer the `learnflow-state.js` script when it is installed. When writing by hand, use exactly these shapes (all carry `"version": 1`; all but `active.json` and `profile.json` carry `"slug"`):
+
+- `.learnflow/active.json`: `{ "slug" }`
+- `.learnflow/courses/<slug>/course.json`: `{ "topic", "project", "level", "hoursPerDay", "daysPerWeek", "deadline" }`
+- `roadmap.json`: `{ "weeks": [ { "week", "goal", "days": [ { "day", "title", "concept", "projectTask" } ] } ] }`
+- `progress.json`: `{ "currentWeek", "currentDay", "completedDays": [ { "week", "day", "note", "completedAt" } ] }`
+- `mistakes.json`: `{ "items": [ { "id", "topic", "concept", "mistake", "severity", "status", "reviewCount", "passStreak", "lastPassDate" } ] }` (`status` is `needs_revision` or `resolved`)
+- `profile.json` (project `.learnflow/`, else `~/.learnflow/`): `{ "style", "depth", "explainBeforeCode", "requireAttemptFirst", "hintsBeforeSolution", "customRules" }`
+
+When changing a roadmap, completed days keep their week, day and title.
+
 ## Commands
 
 - `/learnflow` — resume the active course (or start a new one)

@@ -9,12 +9,14 @@ argument-hint: "[daily|weekly|topic]"
 
 # LearnFlow Test
 
+`<state>` is `../../scripts/learnflow-state.js`, resolved from the folder holding this SKILL.md (not from the learner's project). Run it from the learner's project.
+
 Verify real understanding—not passive recognition—and log weak topics without
 altering the roadmap.
 
 ## Rules
 
-1. **Load state**: run `node "<state>" status` (using `scripts/learnflow-state.js` from this plugin's directory) to check completed days and past `dueMistakes`.
+1. **Load state**: run `node "<state>" status` to check completed days and past `dueMistakes`.
 2. **Choose scope**:
    - `daily` (default): 3 questions on today's/current lesson (1 concept, 1 "what breaks if...", 1 tiny code/trace question).
    - `weekly`: 5–6 questions spanning the whole current week plus 1–2 past weak items from `mistakes.json`.

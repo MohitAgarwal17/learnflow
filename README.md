@@ -48,12 +48,17 @@ No backend, database, or cloud account required. Use `node scripts/learnflow-sta
 
 ## Install
 
-- **Antigravity CLI:** `agy plugin install <path-or-repo-url>` (also copy `AGENTS.md` into your project for workspace rules, or install the plugin with `rules/AGENTS.md`)
+Claude Code:
+
+```text
+/plugin marketplace add MohitAgarwal17/learnflow
+/plugin install learnflow@learnflow
+```
+
+- **Antigravity CLI:** `agy plugin install https://github.com/MohitAgarwal17/learnflow` (also copy `AGENTS.md` into your project for workspace rules, or install the plugin with `rules/AGENTS.md`)
 - **Claude Code / Codex / Gemini CLI / Cursor / ChatGPT / Gemini web:** see [INSTALL.md](INSTALL.md) and [docs/agent-portability.md](docs/agent-portability.md).
 
 ## Worked Example & Tests
 
 - See [examples/spring-boot-code-judge/](examples/spring-boot-code-judge/) for a complete sample state (Spring Boot + Async Code Judge).
 - Run `npm test` (or `node --test tests/*.test.js`).
-=======
-# learnflow

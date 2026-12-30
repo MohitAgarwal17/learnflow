@@ -3,7 +3,7 @@
   "name": "learnflow",
   "description": "Personalized learn-by-building AI mentor with portable local state.",
   "owner": {
-    "name": "LearnFlow Contributors"
+    "name": "Mohit Agarwal"
   },
   "plugins": [
     {

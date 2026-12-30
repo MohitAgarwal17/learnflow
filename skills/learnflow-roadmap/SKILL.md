@@ -10,9 +10,9 @@ argument-hint: "[create|adjust|show]"
 
 # LearnFlow Roadmap
 
-Build the roadmap once, save it, and keep it separate from completed progress.
+`<state>` is `../../scripts/learnflow-state.js`, resolved from the folder holding this SKILL.md (not from the learner's project). Run it from the learner's project.
 
-Resolve `<state>` as the `scripts/learnflow-state.js` inside this plugin's directory (or `./scripts/learnflow-state.js` in the LearnFlow repo).
+Build the roadmap once, save it, and keep it separate from completed progress.
 
 ## Creating a new roadmap
 
@@ -38,4 +38,5 @@ Resolve `<state>` as the `scripts/learnflow-state.js` inside this plugin's direc
 When the learner's deadline, daily hours, or skipped days change:
 - Keep every completed day untouched in `progress.json`.
 - Re-slice only the remaining incomplete days into updated weeks/days.
+- Send the **whole** roadmap: completed days keep their week, day and title.
 - Save with `node "<state>" roadmap set --file - --deadline "..."`, which preserves `completedDays` and moves `currentWeek`/`currentDay` to the next incomplete day.
