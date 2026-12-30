@@ -10,12 +10,14 @@ argument-hint: "[week <N> day <M>|next]"
 
 # LearnFlow Day
 
+`<state>` is `../../scripts/learnflow-state.js`, resolved from the folder holding this SKILL.md (not from the learner's project). Run it from the learner's project.
+
 Deliver one focused lesson for the target Week and Day, following the learner's
 saved `profile.json`.
 
 ## 1. Load target day & style
 
-1. Run `node "<state>" status` using `scripts/learnflow-state.js` from this plugin's directory (or read `.learnflow/` + `profile.json`).
+1. Run `node "<state>" status` (or read `.learnflow/` + `profile.json`).
 2. Pick the requested `Week X, Day Y`, or `current` (next incomplete day) if none was given.
 3. If due items exist in `mistakes.json`, weave a 2-minute warm-up recall question before today's concept.
 

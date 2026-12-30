@@ -48,3 +48,26 @@ test('all rule adapters stay aligned with AGENTS.md', () => {
     .trim();
   assert.equal(cursorBody, canonical, '.cursor/rules/learnflow.mdc drifted from AGENTS.md');
 });
+
+test('nothing points at a path relative to the learner project', () => {
+  for (const name of skillNames) {
+    for (const rel of [`commands/${name}.toml`, `.opencode/command/${name}.md`]) {
+      const text = fs.readFileSync(path.join(root, rel), 'utf8');
+      assert.ok(text.includes(`Use the ${name} skill`), rel);
+      assert.doesNotMatch(text, /scripts\/|skills\//, rel);
+    }
+  }
+});
+
+test('the script path written in the skills really exists', () => {
+  let found = 0;
+  for (const name of skillNames) {
+    const dir = path.join(skillsDir, name);
+    const text = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8');
+    for (const [rel] of text.matchAll(/(\.\.\/)+scripts\/[\w-]+\.js/g)) {
+      assert.ok(fs.existsSync(path.resolve(dir, rel)), `${name}: ${rel}`);
+      found++;
+    }
+  }
+  assert.equal(found, 6);
+});

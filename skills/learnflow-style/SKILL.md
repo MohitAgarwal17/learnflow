@@ -9,6 +9,8 @@ argument-hint: "[show|concept-first|examples-first|code-first|socratic|interview
 
 # LearnFlow Style
 
+`<state>` is `../../scripts/learnflow-state.js`, resolved from the folder holding this SKILL.md (not from the learner's project). Run it from the learner's project.
+
 Let the learner change how LearnFlow teaches at any time—and remember it
 separately from their courses.
 
@@ -25,7 +27,7 @@ separately from their courses.
 
 ## Workflow
 
-1. **Show current profile**: run `node "<state>" profile get` (using `scripts/learnflow-state.js` from this plugin's directory).
+1. **Show current profile**: run `node "<state>" profile get`.
 2. **Update style** when requested:
    - Preset switch: `node "<state>" profile set --style <preset>`
    - Custom toggles / rules: `node "<state>" profile set --depth <concise|balanced|deep> --explain-before-code <true|false> --attempt-first <true|false> --hints <true|false> --rule "<custom rule>"`

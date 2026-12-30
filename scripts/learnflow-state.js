@@ -91,6 +91,8 @@ function fail(msg) {
 function slugify(text) {
   const slug = String(text || '')
     .toLowerCase()
+    .replace(/\+/g, 'p')
+    .replace(/#/g, '-sharp')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   if (!slug) fail('Invalid or empty course slug');
@@ -147,6 +149,8 @@ function parsePositiveNum(val, flagName) {
   return n;
 }
 
+const BOOL_FLAGS = ['force', 'reset', 'local-profile', 'clear-rules', 'resolve', 'explain-before-code', 'attempt-first', 'hints'];
+
 function parseArgs(argv) {
   const positionals = [];
   const flags = {};
@@ -158,29 +162,36 @@ function parseArgs(argv) {
     }
     const key = arg.slice(2);
     const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) {
-      flags[key] = true;
-    } else {
-      if (key === 'rule') {
-        flags.rule = flags.rule || [];
-        flags.rule.push(next);
-      } else {
-        flags[key] = next;
-      }
-      i++;
-    }
+    const hasValue = next !== undefined && !next.startsWith('--');
+    if (hasValue) i++;
+    if (BOOL_FLAGS.includes(key)) flags[key] = hasValue ? parseBool(next, arg) : true;
+    else if (!hasValue) fail(`${arg} needs a value`);
+    else if (key === 'rule') (flags.rule = flags.rule || []).push(next);
+    else flags[key] = next;
   }
   return { positionals, flags };
 }
 
+// Nearest folder with a course, so running from src/ finds it. Never climbs into the home folder.
+function findRoot(start) {
+  for (let dir = start; ; dir = path.dirname(dir)) {
+    const root = path.join(dir, '.learnflow');
+    if (dir !== start && dir === os.homedir()) break;
+    if (fs.existsSync(path.join(root, 'courses'))) return root;
+    if (dir === path.dirname(dir)) break;
+  }
+  return path.join(start, '.learnflow');
+}
+
 function resolvePaths(flags) {
-  const root = path.resolve(flags.root || process.env.LEARNFLOW_DIR || path.join(process.cwd(), '.learnflow'));
+  const root = path.resolve(flags.root || process.env.LEARNFLOW_DIR || findRoot(process.cwd()));
   const profileDir = path.resolve(
     flags['profile-dir'] || process.env.LEARNFLOW_HOME || path.join(os.homedir(), '.learnflow'),
   );
   return {
     root,
-    profilePath: flags['local-profile'] ? path.join(root, 'profile.json') : path.join(profileDir, 'profile.json'),
+    globalProfile: path.join(profileDir, 'profile.json'),
+    localProfile: path.join(root, 'profile.json'),
     activePath: path.join(root, 'active.json'),
     courseDir: (slug) => path.join(root, 'courses', slugify(slug)),
   };
@@ -222,21 +233,14 @@ function computeNextDay(roadmap, progress) {
   return null;
 }
 
-function loadProfile(paths, forceLocal = false) {
-  if (forceLocal) {
-    const saved = readJson(paths.profilePath);
-    return saved ? { ...defaultProfile(), ...saved, _path: paths.profilePath } : { ...defaultProfile(), _path: paths.profilePath };
-  }
-  const local = path.join(paths.root, 'profile.json');
-  const target = fs.existsSync(local) ? local : paths.profilePath;
-  const saved = readJson(target);
-  return saved ? { ...defaultProfile(), ...saved, _path: target } : { ...defaultProfile(), _path: paths.profilePath };
+function loadProfile(paths) {
+  const target = fs.existsSync(paths.localProfile) ? paths.localProfile : paths.globalProfile;
+  return { ...defaultProfile(), ...readJson(target), _path: target };
 }
 
 function setProfile(paths, flags) {
-  const forceLocal = Boolean(flags['local-profile']);
-  const current = loadProfile(paths, forceLocal);
-  const target = forceLocal ? paths.profilePath : (current._path || paths.profilePath);
+  const current = loadProfile(paths);
+  const target = flags['local-profile'] ? paths.localProfile : current._path;
   const next = { ...current };
   delete next._path;
 
@@ -280,8 +284,8 @@ function initCourse(paths, flags) {
   const slug = slugify(flags.slug || `${topic}-${project}`);
   const dir = paths.courseDir(slug);
   const courseFile = path.join(dir, 'course.json');
-  if (fs.existsSync(courseFile) && !flags.force) {
-    fail(`Course "${slug}" already exists at ${dir}. Pass --force to overwrite course metadata.`);
+  if (fs.existsSync(courseFile) && !flags.force && !flags.reset) {
+    fail(`Course "${slug}" already exists at ${dir}. Pass --force to update its details, or --reset to start over.`);
   }
 
   const now = new Date().toISOString();
@@ -298,6 +302,11 @@ function initCourse(paths, flags) {
     updatedAt: now,
   };
 
+  if (flags.reset && fs.existsSync(dir)) {
+    const backup = path.join(paths.root, 'backups', `${slug}-${Date.now()}`);
+    fs.mkdirSync(path.dirname(backup), { recursive: true });
+    fs.renameSync(dir, backup);
+  }
   writeJsonAtomic(courseFile, course);
   if (!fs.existsSync(path.join(dir, 'roadmap.json'))) {
     writeJsonAtomic(path.join(dir, 'roadmap.json'), { version: 1, slug, weeks: [], updatedAt: now });
@@ -370,13 +379,24 @@ function setRoadmap(paths, flags) {
   const payload = readJsonInput(inputFlag);
   validateRoadmapPayload(payload);
 
+  // Progress is keyed by week/day, so a completed slot must keep its lesson.
+  const progressPath = path.join(dir, 'progress.json');
+  const progress = readJson(progressPath) || { version: 1, slug, completedDays: [] };
+  const titles = (r) => new Map(flattenDays(r).map((d) => [d.key, d.title]));
+  const before = titles(readJson(path.join(dir, 'roadmap.json')));
+  const after = titles(payload);
+  for (const x of progress.completedDays) {
+    const key = `W${x.week}D${x.day}`;
+    if (!after.has(key) || (before.has(key) && after.get(key) !== before.get(key))) {
+      fail(`Week ${x.week} Day ${x.day} is completed. Keep it, with the same title, in the new roadmap.`);
+    }
+  }
+
   const now = new Date().toISOString();
   const roadmap = { version: 1, slug, weeks: payload.weeks, updatedAt: now };
   writeJsonAtomic(path.join(dir, 'roadmap.json'), roadmap);
 
   // Roadmap edits never erase completedDays; only advance current pointer to next incomplete day.
-  const progressPath = path.join(dir, 'progress.json');
-  const progress = readJson(progressPath) || { version: 1, slug, completedDays: [] };
   const next = computeNextDay(roadmap, progress);
   progress.currentWeek = next ? next.week : null;
   progress.currentDay = next ? next.day : null;
@@ -482,10 +502,14 @@ function reviewMistake(paths, flags) {
   item.reviewCount += 1;
   item.lastReviewedAt = now;
   if (outcome === 'pass') {
-    item.passStreak = (item.passStreak || 0) + 1;
+    // Only one pass per calendar day counts, so revision is really spaced.
+    const today = new Date().toLocaleDateString('en-CA');
+    if (item.lastPassDate !== today) item.passStreak = (item.passStreak || 0) + 1;
+    item.lastPassDate = today;
     item.status = flags.resolve || item.passStreak >= 2 ? 'resolved' : 'needs_revision';
   } else {
     item.passStreak = 0;
+    item.lastPassDate = null;
     item.status = 'needs_revision';
   }
   data.updatedAt = now;
@@ -494,7 +518,7 @@ function reviewMistake(paths, flags) {
 }
 
 function getStatus(paths, flags) {
-  const profile = loadProfile(paths, Boolean(flags['local-profile']));
+  const profile = loadProfile(paths);
   delete profile._path;
   if (!flags.slug && !fs.existsSync(paths.activePath)) {
     return { activeCourse: null, profile };
@@ -534,7 +558,7 @@ function exportBundle(paths, flags) {
   const dir = paths.courseDir(slug);
   const course = readJson(path.join(dir, 'course.json'));
   if (!course) fail(`Course "${slug}" not found`);
-  const profile = loadProfile(paths, Boolean(flags['local-profile']));
+  const profile = loadProfile(paths);
   delete profile._path;
   const bundle = {
     version: 1,
@@ -560,13 +584,26 @@ function importBundle(paths, flags) {
   }
   const slug = slugify(bundle.course.slug);
   const dir = paths.courseDir(slug);
-  if (bundle.profile) writeJsonAtomic(paths.profilePath, bundle.profile);
+  const progress = bundle.progress || { version: 1, slug, completedDays: [] };
+  const mistakes = bundle.mistakes || { version: 1, slug, items: [] };
+  const isDay = (x) => x && Number.isInteger(x.week) && Number.isInteger(x.day);
+  if (!Array.isArray(progress.completedDays) || !progress.completedDays.every(isDay)) {
+    fail('Invalid bundle: progress.completedDays must be a list of {week, day}');
+  }
+  if (!Array.isArray(mistakes.items)) fail('Invalid bundle: mistakes.items must be a list');
+  if (fs.existsSync(path.join(dir, 'course.json')) && !flags.force) {
+    fail(`Course "${slug}" already exists. Pass --force to replace it with the bundle.`);
+  }
+
+  const current = loadProfile(paths)._path;
+  const profileKept = fs.existsSync(current) && !flags.force;
+  if (bundle.profile && !profileKept) writeJsonAtomic(current, bundle.profile);
   writeJsonAtomic(path.join(dir, 'course.json'), bundle.course);
-  if (bundle.roadmap) writeJsonAtomic(path.join(dir, 'roadmap.json'), bundle.roadmap);
-  if (bundle.progress) writeJsonAtomic(path.join(dir, 'progress.json'), bundle.progress);
-  if (bundle.mistakes) writeJsonAtomic(path.join(dir, 'mistakes.json'), bundle.mistakes);
+  writeJsonAtomic(path.join(dir, 'roadmap.json'), bundle.roadmap || { version: 1, slug, weeks: [] });
+  writeJsonAtomic(path.join(dir, 'progress.json'), progress);
+  writeJsonAtomic(path.join(dir, 'mistakes.json'), mistakes);
   writeJsonAtomic(paths.activePath, { slug, updatedAt: new Date().toISOString() });
-  return { imported: slug };
+  return { imported: slug, profileKept };
 }
 
 function main() {
@@ -576,7 +613,7 @@ function main() {
 
   let result;
   if (group === 'profile' && action === 'get') {
-    const p = loadProfile(paths, Boolean(flags['local-profile']));
+    const p = loadProfile(paths);
     delete p._path;
     result = p;
   } else if (group === 'profile' && action === 'set') {

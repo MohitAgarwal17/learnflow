@@ -164,7 +164,7 @@ test('mistakes stay needs_revision until reviewed cleanly, and export/import pre
     assert.equal(status2.profile.style, 'interview');
     assert.equal(status2.dueMistakes.length, 1);
 
-    const r2 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env2);
+    const r2 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass', '--resolve'], env2);
     assert.equal(r2.status, 'resolved');
   } finally {
     fs.rmSync(env1.base, { recursive: true, force: true });
@@ -204,6 +204,13 @@ test('mistake review requires two consecutive passes and fail resets passStreak'
     assert.equal(pass1.passStreak, 1);
     assert.equal(pass1.status, 'needs_revision');
 
+    // A second pass on the same day does not count.
+    assert.equal(runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env).passStreak, 1);
+
+    const file = path.join(env.root, 'courses', 'judge', 'mistakes.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.items[0].lastPassDate = '2000-01-01';
+    fs.writeFileSync(file, JSON.stringify(data));
     const pass2 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env);
     assert.equal(pass2.passStreak, 2);
     assert.equal(pass2.status, 'resolved');
@@ -274,4 +281,69 @@ test('plugin state script works when invoked from a separate student project dir
   } finally {
     fs.rmSync(studentProject, { recursive: true, force: true });
   }
+});
+
+function setup() {
+  const env = makeEnv();
+  const run = (args, opts = {}) => execFileSync(
+    process.execPath,
+    [cli, ...args, '--profile-dir', env.profileDir],
+    { cwd: path.dirname(env.root), encoding: 'utf8', stdio: 'pipe', ...opts },
+  );
+  fs.mkdirSync(path.join(path.dirname(env.root), 'src'), { recursive: true });
+  const roadmap = (...titles) => run(['roadmap', 'set', '--file', '-'], {
+    input: JSON.stringify({ weeks: [{ week: 1, days: titles.map((title, i) => ({ day: i + 1, title })) }] }),
+  });
+  run(['course', 'init', '--slug', 'j', '--topic', 'Java', '--project', 'Judge']);
+  roadmap('DI', 'REST');
+  run(['day', 'complete', '--week', '1', '--day', '1']);
+  const done = () => JSON.parse(run(['status'])).stats.completedCount;
+  return { env, run, roadmap, done };
+}
+
+test('a new roadmap cannot move or drop completed lessons', () => {
+  const { run, roadmap } = setup();
+  assert.throws(() => roadmap('REST', 'JPA'), /is completed/);
+  roadmap('DI', 'JPA');
+  assert.equal(JSON.parse(run(['status'])).current.title, 'JPA');
+});
+
+test('a subfolder finds the course', () => {
+  const { env, run } = setup();
+  const out = run(['status'], { cwd: path.join(path.dirname(env.root), 'src') });
+  assert.equal(JSON.parse(out).activeCourse, 'j');
+});
+
+test('import keeps newer work unless forced, and rejects bad bundles', () => {
+  const { env, run, done } = setup();
+  const old = path.join(env.base, 'old.json');
+  run(['export', '--out', old]);
+  run(['profile', 'set', '--style', 'socratic']);
+  run(['day', 'complete', '--week', '1', '--day', '2']);
+  assert.throws(() => run(['import', '--file', old]), /already exists/);
+  assert.equal(done(), 2);
+  run(['import', '--file', old, '--force']);
+  assert.equal(done(), 1);
+  const bad = JSON.stringify({ course: { slug: 'b', topic: 't', project: 'p' }, progress: {} });
+  assert.throws(() => run(['import', '--file', '-'], { input: bad }), /completedDays/);
+});
+
+test('--reset starts over and keeps a backup', () => {
+  const { env, run, done } = setup();
+  run(['course', 'init', '--slug', 'j', '--topic', 'Java', '--project', 'Judge', '--reset']);
+  assert.equal(done(), 0);
+  assert.equal(fs.readdirSync(path.join(env.root, 'backups')).length, 1);
+});
+
+test('bad flag values, look-alike topics and local profiles', () => {
+  const { run } = setup();
+  assert.throws(() => run(['course', 'init', '--topic', '--project', 'x']), /needs a value/);
+  run(['mistake', 'add', '--topic', 'a', '--concept', 'b', '--mistake', 'c']);
+  const out = run(['mistake', 'review', '--id', 'm-1', '--outcome', 'pass', '--resolve', 'false']);
+  assert.equal(JSON.parse(out).status, 'needs_revision');
+  for (const [topic, slug] of [['C++', 'cpp-app'], ['C#', 'c-sharp-app']]) {
+    assert.equal(JSON.parse(run(['course', 'init', '--topic', topic, '--project', 'App'])).slug, slug);
+  }
+  run(['profile', 'set', '--rule', 'mine']);
+  assert.deepEqual(JSON.parse(run(['profile', 'set', '--local-profile', '--depth', 'deep'])).customRules, ['mine']);
 });
