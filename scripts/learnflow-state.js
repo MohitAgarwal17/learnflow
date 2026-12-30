@@ -284,7 +284,12 @@ function setProfile(paths, flags) {
     next.customRules = [...(next.customRules || []), ...flags.rule];
   }
   next.updatedAt = new Date().toISOString();
-  writeJsonAtomic(target, next);
+  try {
+    writeJsonAtomic(target, next);
+  } catch (err) {
+    if (target !== paths.globalProfile) throw err;
+    fail(`Cannot write ${target} (${err.code}). Approve the write, or add --local-profile to save it in this project.`);
+  }
   return { ...next, path: target };
 }
 
@@ -477,7 +482,7 @@ function addMistake(paths, flags) {
   const data = readJson(mistakesPath) || { version: 1, slug, items: [] };
   const now = new Date().toISOString();
   const item = {
-    id: `m-${data.items.length + 1}`,
+    id: `m-${Math.max(0, ...data.items.map((m) => Number(String(m.id).match(/\d+$/)?.[0]) || 0)) + 1}`,
     topic,
     concept,
     mistake,
@@ -515,7 +520,10 @@ function reviewMistake(paths, flags) {
   if (outcome === 'pass') {
     // Only one pass per calendar day counts, so revision is really spaced.
     const today = new Date().toLocaleDateString('en-CA');
-    if (item.lastPassDate !== today) item.passStreak = (item.passStreak || 0) + 1;
+    const last = item.lastPassDate?.includes('T')
+      ? new Date(item.lastPassDate).toLocaleDateString('en-CA')
+      : item.lastPassDate;
+    if (last !== today) item.passStreak = (item.passStreak || 0) + 1;
     item.lastPassDate = today;
     item.status = flags.resolve || item.passStreak >= 2 ? 'resolved' : 'needs_revision';
   } else {
@@ -625,7 +633,14 @@ function importBundle(paths, flags) {
 
   const current = loadProfile(paths)._path;
   const profileKept = fs.existsSync(current) && !flags.force;
-  if (bundle.profile && !profileKept) writeJsonAtomic(current, bundle.profile);
+  let profileError;
+  if (bundle.profile && !profileKept) {
+    try {
+      writeJsonAtomic(current, bundle.profile);
+    } catch (err) {
+      profileError = `Profile not saved: ${err.code} writing ${current}`;
+    }
+  }
   writeJsonAtomic(path.join(dir, 'course.json'), bundle.course);
   writeJsonAtomic(path.join(dir, 'roadmap.json'), bundle.roadmap || { version: 1, slug, weeks: [] });
   writeJsonAtomic(path.join(dir, 'progress.json'), progress);
@@ -633,7 +648,7 @@ function importBundle(paths, flags) {
   if (sessions.length) fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
   for (const [name, text] of sessions) fs.writeFileSync(path.join(dir, 'sessions', name), text, 'utf8');
   writeJsonAtomic(paths.activePath, { slug, updatedAt: new Date().toISOString() });
-  return { imported: slug, profileKept };
+  return { imported: slug, profileKept, profileError };
 }
 
 function main() {
