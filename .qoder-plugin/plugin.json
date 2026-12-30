@@ -1,0 +1,9 @@
+{
+  "name": "learnflow",
+  "version": "0.1.0",
+  "description": "Personalized learn-by-building AI mentor with persistent roadmaps, daily lessons, testing, and spaced revision.",
+  "license": "MIT",
+  "keywords": ["learning", "tutor", "roadmap", "learn-by-building"],
+  "skills": "./skills/",
+  "rules": "./.qoder/rules/"
+}

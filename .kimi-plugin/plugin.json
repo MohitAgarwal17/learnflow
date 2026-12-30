@@ -1,0 +1,11 @@
+{
+  "name": "learnflow",
+  "description": "Personalized learn-by-building AI mentor with persistent roadmaps, daily lessons, testing, and spaced revision.",
+  "license": "MIT",
+  "interface": {
+    "displayName": "LearnFlow",
+    "shortDescription": "Learn-by-building AI mentor with persistent progress and configurable style."
+  },
+  "skills": "./skills/",
+  "systemPromptPath": "./AGENTS.md"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "learnflow",
+  "displayName": "LearnFlow",
+  "version": "0.1.0",
+  "description": "Personalized learn-by-building AI mentor: persistent roadmaps, daily hands-on lessons, code review, testing, and spaced revision.",
+  "license": "MIT",
+  "suggestedPrompts": [
+    "Teach me Spring Boot by building an asynchronous code judge, 90 min/day, 5 days/week",
+    "Resume my current LearnFlow week and day",
+    "Test me on today's lesson and log weak topics"
+  ]
+}

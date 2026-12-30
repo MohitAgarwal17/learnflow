@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "slug": "spring-boot-code-judge",
+  "currentWeek": 1,
+  "currentDay": 4,
+  "completedDays": [
+    {
+      "week": 1,
+      "day": 1,
+      "note": "Wired SubmissionService with constructor injection",
+      "completedAt": "2026-12-27T18:00:00.000Z"
+    },
+    {
+      "week": 1,
+      "day": 2,
+      "note": "Built POST /submissions returning 202 Accepted",
+      "completedAt": "2026-12-28T18:00:00.000Z"
+    },
+    {
+      "week": 1,
+      "day": 3,
+      "note": "Added JPA entity and SubmissionStatus enum",
+      "completedAt": "2026-12-29T18:00:00.000Z"
+    }
+  ],
+  "updatedAt": "2026-12-29T18:00:00.000Z"
+}

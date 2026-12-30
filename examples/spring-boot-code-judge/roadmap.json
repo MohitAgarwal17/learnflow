@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "slug": "spring-boot-code-judge",
+  "weeks": [
+    {
+      "week": 1,
+      "goal": "Core Spring Boot API, dependency injection, and submission persistence",
+      "days": [
+        {
+          "day": 1,
+          "title": "IoC Container & Constructor Injection",
+          "concept": "Dependency Injection & Beans",
+          "projectTask": "Wire SubmissionService to SubmissionRepository via constructor injection"
+        },
+        {
+          "day": 2,
+          "title": "REST Controllers & Request Validation",
+          "concept": "@RestController, DTOs, and @Valid",
+          "projectTask": "Create POST /submissions endpoint returning 202 Accepted with submissionId"
+        },
+        {
+          "day": 3,
+          "title": "Spring Data JPA & Submission Lifecycle",
+          "concept": "Entities, Repositories, and Status Enum",
+          "projectTask": "Persist submissions with PENDING/RUNNING/PASSED/FAILED states"
+        },
+        {
+          "day": 4,
+          "title": "Transactions & Atomic Job Claiming",
+          "concept": "@Transactional and Optimistic/Pessimistic Locking",
+          "projectTask": "Prevent two judge workers from claiming the same PENDING submission"
+        },
+        {
+          "day": 5,
+          "title": "Week 1 Milestone & Cumulative Review",
+          "concept": "Integration testing submission flow",
+          "projectTask": "Write MockMvc + repository test for submit-and-fetch lifecycle"
+        }
+      ]
+    },
+    {
+      "week": 2,
+      "goal": "Asynchronous Judging Pipeline & Worker Isolation",
+      "days": [
+        {
+          "day": 1,
+          "title": "Async Execution & Thread Pools",
+          "concept": "@Async vs ExecutorService & Bounded Queues",
+          "projectTask": "Dispatch queued submissions to a bounded worker pool"
+        },
+        {
+          "day": 2,
+          "title": "ProcessBuilder & Execution Timeouts",
+          "concept": "Subprocess isolation, stdout/stderr capture, and kill-on-timeout",
+          "projectTask": "Run untrusted code with time/output limits and capture verdict"
+        },
+        {
+          "day": 3,
+          "title": "Service Layer Testing with Mocks",
+          "concept": "Unit tests vs repository integration tests",
+          "projectTask": "Test judge worker verdict transitions cleanly"
+        },
+        {
+          "day": 4,
+          "title": "Stuck-Job Recovery & Retries",
+          "concept": "@Scheduled heartbeats and idempotent state transitions",
+          "projectTask": "Reclaim submissions stuck in RUNNING past lease expiry"
+        },
+        {
+          "day": 5,
+          "title": "Week 2 Milestone & Cumulative Review",
+          "concept": "End-to-end async judging & failure recovery",
+          "projectTask": "Verify submit -> queue -> judge -> verdict flow under timeout & retry cases"
+        }
+      ]
+    }
+  ],
+  "updatedAt": "2026-12-29T18:00:00.000Z"
+}

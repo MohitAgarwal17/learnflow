@@ -1,0 +1,277 @@
+#!/usr/bin/env node
+// Continuity, learning-style persistence, roadmap-preserving updates, mistakes, and export/import tests.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const cli = path.join(__dirname, '..', 'scripts', 'learnflow-state.js');
+
+function runCli(args, envDirs) {
+  const fullArgs = [cli, ...args, '--root', envDirs.root, '--profile-dir', envDirs.profileDir];
+  const out = execFileSync(process.execPath, fullArgs, { encoding: 'utf8' });
+  return JSON.parse(out);
+}
+
+function makeEnv() {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'learnflow-test-'));
+  return {
+    base,
+    root: path.join(base, 'project', '.learnflow'),
+    profileDir: path.join(base, 'home', '.learnflow'),
+  };
+}
+
+test('default style is concept-first and style changes persist without resetting course progress', () => {
+  const env = makeEnv();
+  try {
+    const initialProfile = runCli(['profile', 'get'], env);
+    assert.equal(initialProfile.style, 'concept-first');
+    assert.equal(initialProfile.explainBeforeCode, true);
+    assert.equal(initialProfile.requireAttemptFirst, true);
+    assert.equal(initialProfile.hintsBeforeSolution, true);
+
+    runCli([
+      'course', 'init',
+      '--slug', 'judge',
+      '--topic', 'Spring Boot',
+      '--project', 'Async Code Judge',
+      '--hours', '1.5',
+      '--days-per-week', '5',
+    ], env);
+
+    const roadmapFile = path.join(env.base, 'roadmap.json');
+    fs.writeFileSync(roadmapFile, JSON.stringify({
+      weeks: [{
+        week: 1,
+        days: [
+          { day: 1, title: 'DI', concept: 'IoC', projectTask: 'Wire service' },
+          { day: 2, title: 'REST', concept: '@RestController', projectTask: 'POST /submissions' },
+          { day: 3, title: 'JPA', concept: 'Entity', projectTask: 'Save status' },
+        ],
+      }],
+    }));
+    runCli(['roadmap', 'set', '--file', roadmapFile], env);
+    runCli(['day', 'complete', '--week', '1', '--day', '1', '--note', 'Done'], env);
+
+    // Change learning style and add a custom rule.
+    const updatedProfile = runCli([
+      'profile', 'set',
+      '--style', 'socratic',
+      '--depth', 'deep',
+      '--rule', 'Ask edge cases before showing tests',
+    ], env);
+    assert.equal(updatedProfile.style, 'socratic');
+    assert.equal(updatedProfile.depth, 'deep');
+    assert.deepEqual(updatedProfile.customRules, ['Ask edge cases before showing tests']);
+
+    // Style persists across fresh invocations and course progress stays intact.
+    const status = runCli(['status'], env);
+    assert.equal(status.profile.style, 'socratic');
+    assert.equal(status.stats.completedCount, 1);
+    assert.equal(status.current.week, 1);
+    assert.equal(status.current.day, 2);
+  } finally {
+    fs.rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
+test('updating roadmap/deadline preserves completedDays and resumes at next incomplete day', () => {
+  const env = makeEnv();
+  try {
+    runCli(['course', 'init', '--slug', 'judge', '--topic', 'Spring Boot', '--project', 'Code Judge'], env);
+    const v1 = path.join(env.base, 'v1.json');
+    fs.writeFileSync(v1, JSON.stringify({
+      weeks: [{
+        week: 1,
+        days: [
+          { day: 1, title: 'Day 1', concept: 'A', projectTask: 'Task A' },
+          { day: 2, title: 'Day 2', concept: 'B', projectTask: 'Task B' },
+        ],
+      }],
+    }));
+    runCli(['roadmap', 'set', '--file', v1], env);
+    runCli(['day', 'complete', '--week', '1', '--day', '1'], env);
+
+    // Re-slice roadmap with new deadline & week 2 added.
+    const v2 = path.join(env.base, 'v2.json');
+    fs.writeFileSync(v2, JSON.stringify({
+      weeks: [
+        {
+          week: 1,
+          days: [
+            { day: 1, title: 'Day 1', concept: 'A', projectTask: 'Task A' },
+            { day: 2, title: 'Day 2 (split)', concept: 'B', projectTask: 'Task B1' },
+          ],
+        },
+        {
+          week: 2,
+          days: [{ day: 1, title: 'Transactions', concept: 'Locking', projectTask: 'Claim job' }],
+        },
+      ],
+    }));
+    const updated = runCli(['roadmap', 'set', '--file', v2, '--deadline', '4 weeks'], env);
+    assert.equal(updated.next.week, 1);
+    assert.equal(updated.next.day, 2);
+
+    const status = runCli(['status'], env);
+    assert.equal(status.course.deadline, '4 weeks');
+    assert.equal(status.stats.completedCount, 1);
+    assert.equal(status.stats.totalDays, 3);
+    assert.equal(status.current.week, 1);
+    assert.equal(status.current.day, 2);
+  } finally {
+    fs.rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
+test('mistakes stay needs_revision until reviewed cleanly, and export/import preserves full state', () => {
+  const env1 = makeEnv();
+  const env2 = makeEnv();
+  try {
+    runCli(['course', 'init', '--slug', 'judge', '--topic', 'Spring Boot', '--project', 'Code Judge'], env1);
+    const rf = path.join(env1.base, 'r.json');
+    fs.writeFileSync(rf, JSON.stringify({
+      weeks: [{ week: 1, days: [{ day: 1, title: 'DI', concept: 'IoC', projectTask: 'Wire' }] }],
+    }));
+    runCli(['roadmap', 'set', '--file', rf], env1);
+    runCli(['profile', 'set', '--style', 'interview'], env1);
+
+    const added = runCli([
+      'mistake', 'add',
+      '--topic', 'DI',
+      '--concept', 'Constructor Injection',
+      '--mistake', 'Used new() inside @Service',
+      '--severity', 'high',
+      '--week', '1',
+      '--day', '1',
+    ], env1);
+    assert.equal(added.status, 'needs_revision');
+
+    const r1 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env1);
+    assert.equal(r1.reviewCount, 1);
+    assert.equal(r1.status, 'needs_revision');
+
+    // Export from env1 and import into a completely separate env2 (simulating another AI/machine).
+    const bundlePath = path.join(env1.base, 'bundle.json');
+    runCli(['export', '--out', bundlePath], env1);
+    runCli(['import', '--file', bundlePath], env2);
+
+    const status2 = runCli(['status'], env2);
+    assert.equal(status2.profile.style, 'interview');
+    assert.equal(status2.dueMistakes.length, 1);
+
+    const r2 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env2);
+    assert.equal(r2.status, 'resolved');
+  } finally {
+    fs.rmSync(env1.base, { recursive: true, force: true });
+    fs.rmSync(env2.base, { recursive: true, force: true });
+  }
+});
+
+test('corrupted JSON raises a clear error instead of wiping state', () => {
+  const env = makeEnv();
+  try {
+    fs.mkdirSync(env.profileDir, { recursive: true });
+    fs.writeFileSync(path.join(env.profileDir, 'profile.json'), '{not valid json', 'utf8');
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, 'profile', 'get', '--root', env.root, '--profile-dir', env.profileDir], { encoding: 'utf8', stdio: 'pipe' }),
+      /Corrupted JSON/,
+    );
+  } finally {
+    fs.rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
+test('mistake review requires two consecutive passes and fail resets passStreak', () => {
+  const env = makeEnv();
+  try {
+    runCli(['course', 'init', '--slug', 'judge', '--topic', 'Spring Boot', '--project', 'Code Judge'], env);
+    const added = runCli([
+      'mistake', 'add', '--topic', 'DI', '--concept', 'Beans', '--mistake', 'Used new()',
+    ], env);
+
+    const fail1 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'fail'], env);
+    assert.equal(fail1.status, 'needs_revision');
+    assert.equal(fail1.passStreak, 0);
+
+    // First pass after a fail must NOT resolve even though reviewCount === 2.
+    const pass1 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env);
+    assert.equal(pass1.reviewCount, 2);
+    assert.equal(pass1.passStreak, 1);
+    assert.equal(pass1.status, 'needs_revision');
+
+    const pass2 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass'], env);
+    assert.equal(pass2.passStreak, 2);
+    assert.equal(pass2.status, 'resolved');
+  } finally {
+    fs.rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
+test('multiple courses stay isolated, switch cleanly, and reject invalid inputs', () => {
+  const env = makeEnv();
+  try {
+    runCli(['course', 'init', '--slug', 'judge', '--topic', 'Spring Boot', '--project', 'Judge'], env);
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, 'day', 'complete', '--week', '1', '--day', '1', '--root', env.root, '--profile-dir', env.profileDir], { encoding: 'utf8', stdio: 'pipe' }),
+      /has no days yet/,
+    );
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, 'status', '--slug', 'missing', '--root', env.root, '--profile-dir', env.profileDir], { encoding: 'utf8', stdio: 'pipe' }),
+      /not found/,
+    );
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, 'course', 'init', '--topic', 'X', '--project', 'Y', '--hours', 'abc', '--root', env.root, '--profile-dir', env.profileDir], { encoding: 'utf8', stdio: 'pipe' }),
+      /--hours must be a positive number/,
+    );
+
+    // Pipe roadmap via stdin (--file -) and reject duplicate day entries.
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, 'roadmap', 'set', '--file', '-', '--root', env.root, '--profile-dir', env.profileDir], {
+        input: JSON.stringify({ weeks: [{ week: 1, days: [{ day: 1, title: 'A' }, { day: 1, title: 'Dup' }] }] }),
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }),
+      /Duplicate roadmap entry/,
+    );
+
+    execFileSync(process.execPath, [cli, 'roadmap', 'set', '--file', '-', '--root', env.root, '--profile-dir', env.profileDir], {
+      input: JSON.stringify({ weeks: [{ week: 1, days: [{ day: 1, title: 'DI', concept: 'IoC', projectTask: 'Wire' }] }] }),
+      encoding: 'utf8',
+    });
+
+    runCli(['course', 'init', '--slug', 'kv', '--topic', 'Systems', '--project', 'KV Store'], env);
+    const listed = runCli(['course', 'list'], env);
+    assert.equal(listed.active, 'kv');
+    assert.equal(listed.courses.length, 2);
+
+    runCli(['course', 'switch', '--slug', 'judge'], env);
+    assert.equal(runCli(['status'], env).activeCourse, 'judge');
+
+    // --local-profile writes inside project .learnflow even when global profile exists.
+    const localProf = runCli(['profile', 'set', '--style', 'code-first', '--local-profile'], env);
+    assert.equal(localProf.path, path.join(env.root, 'profile.json'));
+    assert.ok(fs.existsSync(path.join(env.root, 'profile.json')));
+  } finally {
+    fs.rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
+test('plugin state script works when invoked from a separate student project directory', () => {
+  const studentProject = fs.mkdtempSync(path.join(os.tmpdir(), 'student-proj-'));
+  const homeDir = path.join(studentProject, 'fake-home');
+  try {
+    const out = execFileSync(process.execPath, [
+      cli, 'course', 'init', '--topic', 'REST APIs', '--project', 'To-Do App', '--profile-dir', homeDir,
+    ], { cwd: studentProject, encoding: 'utf8' });
+    const parsed = JSON.parse(out);
+    assert.equal(parsed.slug, 'rest-apis-to-do-app');
+    assert.ok(fs.existsSync(path.join(studentProject, '.learnflow', 'courses', 'rest-apis-to-do-app', 'course.json')));
+  } finally {
+    fs.rmSync(studentProject, { recursive: true, force: true });
+  }
+});

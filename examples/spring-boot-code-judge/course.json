@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "slug": "spring-boot-code-judge",
+  "topic": "Spring Boot",
+  "project": "Asynchronous Code Judge",
+  "level": "Knows Java & OOP, new to Spring Boot",
+  "hoursPerDay": 1.5,
+  "daysPerWeek": 5,
+  "deadline": "3 weeks",
+  "createdAt": "2026-12-29T18:00:00.000Z",
+  "updatedAt": "2026-12-29T18:00:00.000Z"
+}

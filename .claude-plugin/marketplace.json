@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "learnflow",
+  "description": "Personalized learn-by-building AI mentor with portable local state.",
+  "owner": {
+    "name": "LearnFlow Contributors"
+  },
+  "plugins": [
+    {
+      "name": "learnflow",
+      "description": "Learn a topic by building a real project with persistent roadmaps, tests, and revision.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

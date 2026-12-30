@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "style": "concept-first",
+  "sequence": [
+    "what",
+    "why",
+    "how",
+    "parallel-example",
+    "project-connection",
+    "student-implementation",
+    "code-review",
+    "knowledge-check",
+    "memory-update"
+  ],
+  "explainBeforeCode": true,
+  "requireAttemptFirst": true,
+  "hintsBeforeSolution": true,
+  "depth": "balanced",
+  "customRules": [
+    "Always explain why before showing Spring annotations",
+    "Connect database concepts to the submission-claiming worker flow"
+  ],
+  "updatedAt": "2026-12-29T18:00:00.000Z"
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "slug": "spring-boot-code-judge",
+  "items": [
+    {
+      "id": "m-1",
+      "topic": "Dependency Injection",
+      "concept": "Constructor Injection vs new()",
+      "mistake": "Instantiated helper with new inside @Service instead of injecting a Spring bean",
+      "severity": "medium",
+      "status": "needs_revision",
+      "reviewCount": 0,
+      "week": 1,
+      "day": 1,
+      "createdAt": "2026-12-27T18:30:00.000Z",
+      "lastReviewedAt": null
+    }
+  ],
+  "updatedAt": "2026-12-29T18:00:00.000Z"
+}

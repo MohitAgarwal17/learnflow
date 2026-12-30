@@ -1,0 +1,19 @@
+{
+  "name": "learnflow",
+  "version": "0.1.0",
+  "description": "Personalized learn-by-building AI mentor plugin with portable local state across AI assistants.",
+  "keywords": ["learnflow", "skills", "ai-tutor", "agent-skills", "learn-by-building"],
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "files": [
+    "AGENTS.md",
+    "rules/",
+    "skills/",
+    "commands/",
+    "scripts/learnflow-state.js",
+    "examples/",
+    "LICENSE"
+  ]
+}

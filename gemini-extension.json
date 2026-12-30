@@ -1,0 +1,6 @@
+{
+  "name": "learnflow",
+  "version": "0.1.0",
+  "description": "Personalized learn-by-building AI mentor with persistent roadmaps, daily lessons, testing, and spaced revision.",
+  "contextFileName": "AGENTS.md"
+}

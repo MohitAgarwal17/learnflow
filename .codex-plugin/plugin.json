@@ -1,0 +1,20 @@
+{
+  "name": "learnflow",
+  "version": "0.1.0",
+  "description": "Personalized learn-by-building AI mentor: persistent roadmaps, daily hands-on lessons, code review, testing, and spaced revision.",
+  "license": "MIT",
+  "keywords": ["learning", "tutor", "roadmap", "learn-by-building"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "LearnFlow",
+    "shortDescription": "Learn-by-building AI mentor",
+    "longDescription": "Teaches concepts alongside your real project with persistent roadmaps, configurable teaching styles, daily checks, and spaced revision.",
+    "category": "Productivity",
+    "capabilities": ["Instructions"],
+    "defaultPrompt": [
+      "Resume my LearnFlow course.",
+      "Build a LearnFlow roadmap for my project.",
+      "Test me on today's lesson."
+    ]
+  }
+}
