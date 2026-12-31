@@ -61,4 +61,4 @@ Claude Code:
 ## Worked Example & Tests
 
 - See [examples/spring-boot-code-judge/](examples/spring-boot-code-judge/) for a complete sample state (Spring Boot + Async Code Judge).
-- Run `npm test` (or `node --test tests/*.test.js`).
+- Run `npm test`. To help out, see [CONTRIBUTING.md](CONTRIBUTING.md).

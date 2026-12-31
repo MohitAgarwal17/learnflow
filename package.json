@@ -5,7 +5,7 @@
   "keywords": ["learnflow", "skills", "ai-tutor", "agent-skills", "learn-by-building"],
   "license": "MIT",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test"
   },
   "files": [
     "AGENTS.md",
