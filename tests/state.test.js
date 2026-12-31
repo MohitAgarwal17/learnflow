@@ -162,7 +162,7 @@ test('mistakes stay needs_revision until reviewed cleanly, and export/import pre
 
     const status2 = runCli(['status'], env2);
     assert.equal(status2.profile.style, 'interview');
-    assert.equal(status2.dueMistakes.length, 1);
+    assert.equal(status2.dueMistakes.length, 0); // passed today, so not due again
 
     const r2 = runCli(['mistake', 'review', '--id', added.id, '--outcome', 'pass', '--resolve'], env2);
     assert.equal(r2.status, 'resolved');

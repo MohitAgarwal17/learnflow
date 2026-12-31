@@ -18,11 +18,18 @@ altering the roadmap.
 
 1. **Load state**: run `node "<state>" status` to check completed days and past `dueMistakes`.
 2. **Choose scope**:
-   - `daily` (default): 3 questions on today's/current lesson (1 concept, 1 "what breaks if...", 1 tiny code/trace question).
-   - `weekly`: 5–6 questions spanning the whole current week plus 1–2 past weak items from `mistakes.json`.
+   Test only what has been taught. If `lastCompleted` is null, say there is nothing to test yet.
+   - `daily` (default): 3 questions on the `lastCompleted` lesson (1 concept, 1 "what breaks if...", 1 tiny code/trace question).
+   - `weekly`: 5–6 questions spanning the completed days of the `lastCompleted` week plus 1–2 past weak items from `mistakes.json`.
    - `topic`: 4–5 questions on the topic the learner names.
 3. **One question at a time**: ask one question and wait for the learner's answer before moving on.
 4. **Hints before answers**: if an answer is wrong or vague, give one targeted hint and let them retry once before explaining.
-5. **Persist weak spots**: for every missed or shaky concept, record it:
-   `node "<state>" mistake add --topic "..." --concept "..." --mistake "..." --severity <low|medium|high> --week <W> --day <D>`
-6. **Summary**: end with score, concepts nailed, and concepts queued for `/learnflow-revise`.
+5. **Record results**: for every past weak item you asked about, run `node "<state>" mistake review --id <id> --outcome <pass|fail>`.
+6. **Persist new weak spots**: for every other missed or shaky concept:
+   ```bash
+   node "<state>" mistake add --file - <<'EOF'
+   {"topic":"...","concept":"...","mistake":"...","severity":"medium","week":1,"day":1}
+   EOF
+   ```
+   Never put learner or lesson text inside command-line quotes: the shell can run it. Send it as JSON with a quoted heredoc, as shown (in PowerShell pipe a `@' ... '@` string, or write the JSON to a file and pass its path to `--file`).
+7. **Summary**: end with score, concepts nailed, and concepts queued for `/learnflow-revise`.
