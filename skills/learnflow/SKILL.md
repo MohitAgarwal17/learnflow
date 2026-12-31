@@ -46,7 +46,7 @@ Ask only what is missing in one short message:
 
 Then create the course (`course init --file -` with JSON, so learner text is never run by the shell) and week/day roadmap (`roadmap set`),
 saving `.learnflow/courses/<slug>/`. Never overwrite an existing course unless
-the learner explicitly asks to start over; then run `course init --reset` with
+the learner explicitly asks to start over; then run `course init --reset --file -` (JSON, as in onboarding) with
 its `--slug` (from `course list`), topic and project (old data moves to `.learnflow/backups/`).
 
 ## 3. Core rules
