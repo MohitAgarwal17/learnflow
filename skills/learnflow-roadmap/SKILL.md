@@ -30,7 +30,13 @@ Build the roadmap once, save it, and keep it separate from completed progress.
    - Early days establish fundamentals; later days build real project slices.
 4. Persist with:
    - `node "<state>" course init --file - <<'EOF'`, then `{"topic":"...","project":"...","level":"...","hours":1.5,"days-per-week":5,"deadline":"..."}`, then `EOF`
-   - `node "<state>" roadmap set --file -` (pipe JSON `{ "weeks": [ { "week": 1, "goal": "...", "days": [...] } ] }` on stdin, or pass `--file <path>`)
+   - Then save the roadmap:
+     ```bash
+     node "<state>" roadmap set --file - <<'EOF'
+     {"weeks":[{"week":1,"goal":"...","days":[{"day":1,"title":"...","concept":"...","projectTask":"..."}]}]}
+     EOF
+     ```
+     Never put learner or lesson text inside command-line quotes: the shell can run it. In PowerShell pipe a `@' ... '@` string, or write the JSON to a file and pass its path to `--file`.
    (In chat-only apps, print the `course.json` and `roadmap.json` for the learner to save.)
 
 ## Adjusting an existing roadmap
@@ -39,4 +45,4 @@ When the learner's deadline, daily hours, or skipped days change:
 - Keep every completed day untouched in `progress.json`.
 - Re-slice only the remaining incomplete days into updated weeks/days.
 - Send the **whole** roadmap: completed days keep their week, day and title.
-- Save with `node "<state>" roadmap set --file - --deadline YYYY-MM-DD`, which preserves `completedDays` and moves `currentWeek`/`currentDay` to the next incomplete day.
+- Save with `node "<state>" roadmap set --file - --deadline YYYY-MM-DD <<'EOF'` (same heredoc as above), which preserves `completedDays` and moves `currentWeek`/`currentDay` to the next incomplete day.

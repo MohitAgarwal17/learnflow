@@ -25,7 +25,7 @@ altering the roadmap.
 3. **One question at a time**: ask one question and wait for the learner's answer before moving on.
 4. **Hints before answers**: if an answer is wrong or vague, give one targeted hint and let them retry once before explaining.
 5. **Record results**: for every past weak item you asked about, run `node "<state>" mistake review --id <id> --outcome <pass|fail>`.
-6. **Persist new weak spots**: for every other missed or shaky concept:
+6. **Persist new weak spots**: for every other missed or shaky concept, run the command below. Before adding, read `.learnflow/courses/<activeCourse>/mistakes.json`. If it is the same mistake in other words, copy its `concept` and `mistake` text exactly, so it is updated instead of listed twice.
    ```bash
    node "<state>" mistake add --file - <<'EOF'
    {"topic":"...","concept":"...","mistake":"...","severity":"medium","week":1,"day":1}

@@ -47,7 +47,7 @@ When the learner submits code or an explanation:
 1. **Run it**: run their code or tests when you can. If you cannot run it, say so. Then review correctness, edge cases, and error handling. If `hintsBeforeSolution` is true, give hints before showing fixed code.
 2. **Daily check**: ask 1–3 short questions ("why" or edge-case checks).
 3. **If stuck**: after two hints without progress, show one worked step, then give a similar small task for them to do alone.
-4. **Log weak spots**: for any concept they missed or struggled with, run:
+4. **Log weak spots**: for any concept they missed or struggled with, run the command below. Before adding, read `.learnflow/courses/<activeCourse>/mistakes.json`. If it is the same mistake in other words, copy its `concept` and `mistake` text exactly, so it is updated instead of listed twice.
    ```bash
    node "<state>" mistake add --file - <<'EOF'
    {"topic":"...","concept":"...","mistake":"...","week":1,"day":1}
