@@ -51,5 +51,5 @@ Loads `AGENTS.md` as context (`gemini-extension.json`), registers `commands/*.to
 
 1. Paste [`AGENTS.md`](AGENTS.md) (plus the `skills/*/SKILL.md` files or ZIP) into your Custom GPT, Claude Project/Skill, or Gemini Gem instructions.
 2. Start a session or paste your exported JSON bundle (`node scripts/learnflow-state.js export --out bundle.json`).
-   To bring the updated bundle back, run `node scripts/learnflow-state.js import --file bundle.json --force` (replaces the course and profile).
+   To bring the updated bundle back, run `node scripts/learnflow-state.js import --file bundle.json --force` (replaces the course and profile; the old course is copied to `.learnflow/backups/` first).
 3. At the end of a chat-only session, save the updated JSON the assistant outputs so your next session resumes cleanly.

@@ -113,6 +113,15 @@ function readJson(filePath, fallback = null) {
   }
 }
 
+// Files written by hand or by another AI tool may leave out empty lists and counters.
+function readProgress(file, slug) {
+  return { version: 1, slug, completedDays: [], ...readJson(file) };
+}
+
+function readMistakes(file, slug) {
+  return { version: 1, slug, items: [], ...readJson(file) };
+}
+
 function readJsonInput(fileFlag) {
   if (fileFlag === '-') {
     const raw = fs.readFileSync(0, 'utf8');
@@ -397,7 +406,7 @@ function setRoadmap(paths, flags) {
 
   // Progress is keyed by week/day, so a completed slot must keep its lesson.
   const progressPath = path.join(dir, 'progress.json');
-  const progress = readJson(progressPath) || { version: 1, slug, completedDays: [] };
+  const progress = readProgress(progressPath, slug);
   const titles = (r) => new Map(flattenDays(r).map((d) => [d.key, d.title]));
   const before = titles(readJson(path.join(dir, 'roadmap.json')));
   const after = titles(payload);
@@ -444,7 +453,7 @@ function completeDay(paths, flags) {
   }
 
   const progressPath = path.join(dir, 'progress.json');
-  const progress = readJson(progressPath) || { version: 1, slug, completedDays: [] };
+  const progress = readProgress(progressPath, slug);
   const now = new Date().toISOString();
   const existing = progress.completedDays.find((x) => x.week === week && x.day === day);
   if (existing) {
@@ -479,7 +488,7 @@ function addMistake(paths, flags) {
   if (!['low', 'medium', 'high'].includes(severity)) fail('--severity must be low, medium, or high');
 
   const mistakesPath = path.join(dir, 'mistakes.json');
-  const data = readJson(mistakesPath) || { version: 1, slug, items: [] };
+  const data = readMistakes(mistakesPath, slug);
   const now = new Date().toISOString();
   const item = {
     id: `m-${Math.max(0, ...data.items.map((m) => Number(String(m.id).match(/\d+$/)?.[0]) || 0)) + 1}`,
@@ -509,13 +518,12 @@ function reviewMistake(paths, flags) {
   if (!['pass', 'fail'].includes(outcome)) fail('--outcome must be pass or fail');
 
   const mistakesPath = path.join(dir, 'mistakes.json');
-  const data = readJson(mistakesPath);
-  if (!data) fail(`No mistakes file for "${slug}"`);
+  const data = readMistakes(mistakesPath, slug);
   const item = data.items.find((x) => x.id === id);
   if (!item) fail(`Mistake "${id}" not found`);
 
   const now = new Date().toISOString();
-  item.reviewCount += 1;
+  item.reviewCount = (item.reviewCount || 0) + 1;
   item.lastReviewedAt = now;
   if (outcome === 'pass') {
     // Only one pass per calendar day counts, so revision is really spaced.
@@ -632,6 +640,13 @@ function importBundle(paths, flags) {
   }
 
   const current = loadProfile(paths)._path;
+  // --force overwrites saved work, so keep a copy first (the bundle may be older).
+  let backup;
+  if (fs.existsSync(path.join(dir, 'course.json'))) {
+    backup = path.join(paths.root, 'backups', `${slug}-${Date.now()}`);
+    fs.cpSync(dir, backup, { recursive: true });
+    if (fs.existsSync(current)) fs.copyFileSync(current, path.join(backup, 'profile.json'));
+  }
   const profileKept = fs.existsSync(current) && !flags.force;
   let profileError;
   if (bundle.profile && !profileKept) {
@@ -641,14 +656,14 @@ function importBundle(paths, flags) {
       profileError = `Profile not saved: ${err.code} writing ${current}`;
     }
   }
-  writeJsonAtomic(path.join(dir, 'course.json'), bundle.course);
+  writeJsonAtomic(path.join(dir, 'course.json'), { ...bundle.course, slug });
   writeJsonAtomic(path.join(dir, 'roadmap.json'), bundle.roadmap || { version: 1, slug, weeks: [] });
   writeJsonAtomic(path.join(dir, 'progress.json'), progress);
   writeJsonAtomic(path.join(dir, 'mistakes.json'), mistakes);
   if (sessions.length) fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
   for (const [name, text] of sessions) fs.writeFileSync(path.join(dir, 'sessions', name), text, 'utf8');
   writeJsonAtomic(paths.activePath, { slug, updatedAt: new Date().toISOString() });
-  return { imported: slug, profileKept, profileError };
+  return { imported: slug, profileKept, profileError, backup };
 }
 
 function main() {

@@ -409,3 +409,29 @@ test('an unwritable profile folder gives a clear way out', () => {
   assert.throws(() => run(['profile', 'set', '--style', 'socratic']), /--local-profile/);
   run(['profile', 'set', '--style', 'socratic', '--local-profile']);
 });
+
+test('import --force backs up the old course and saves a clean slug', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lf-'));
+  const script = path.join(__dirname, '..', 'scripts', 'learnflow-state.js');
+  const cli = (args, input) => JSON.parse(require('child_process').execFileSync(
+    process.execPath, [script, ...args, '--root', root, '--profile-dir', root], { input, encoding: 'utf8' },
+  ));
+  const bundle = JSON.stringify({ course: { slug: 'My Course', topic: 'a', project: 'b' } });
+  cli(['import', '--file', '-'], bundle);
+  const dir = path.join(root, 'courses', 'my-course');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'course.json'))).slug, 'my-course');
+
+  fs.writeFileSync(path.join(dir, 'progress.json'), '{"completedDays":[{"week":1,"day":1}]}');
+  const { backup } = cli(['import', '--file', '-', '--force'], bundle);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'progress.json'))).completedDays.length, 1);
+
+  // Hand-written files without empty lists or counters still work.
+  fs.writeFileSync(path.join(dir, 'progress.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'mistakes.json'), '{}');
+  cli(['roadmap', 'set', '--file', '-'], '{"weeks":[{"week":1,"days":[{"day":1,"title":"A"}]}]}');
+  cli(['day', 'complete', '--week', '1', '--day', '1']);
+  const { id } = cli(['mistake', 'add', '--topic', 'a', '--concept', 'b', '--mistake', 'c']);
+  fs.writeFileSync(path.join(dir, 'mistakes.json'), JSON.stringify({ items: [{ id }] }));
+  assert.equal(cli(['mistake', 'review', '--id', id, '--outcome', 'fail']).reviewCount, 1);
+  fs.rmSync(root, { recursive: true, force: true });
+});
