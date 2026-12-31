@@ -2,6 +2,7 @@
 // Local-first state manager for LearnFlow: stores learning profile separately
 // from course roadmap/progress/mistakes so style or schedule edits never wipe history.
 
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -88,6 +89,40 @@ function fail(msg) {
   throw new Error(msg);
 }
 
+const DEPTHS = ['concise', 'balanced', 'deep'];
+const STEPS = STYLE_PRESETS['concept-first'].sequence;
+const isSteps = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => STEPS.includes(x));
+const isBool = (v) => typeof v === 'boolean';
+
+// A profile may come from a downloaded project or bundle: keep only known fields of the right type.
+const PROFILE_FIELDS = {
+  version: Number.isInteger,
+  style: (v) => v === 'custom' || Object.hasOwn(STYLE_PRESETS, v),
+  sequence: isSteps,
+  explainBeforeCode: isBool,
+  requireAttemptFirst: isBool,
+  hintsBeforeSolution: isBool,
+  depth: (v) => DEPTHS.includes(v),
+  customRules: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'),
+  updatedAt: (v) => v === null || typeof v === 'string',
+};
+
+function cleanProfile(raw) {
+  return Object.fromEntries(Object.entries(PROFILE_FIELDS).filter(([k, ok]) => ok(raw?.[k])).map(([k]) => [k, raw[k]]));
+}
+
+// Local calendar date as YYYY-MM-DD.
+function dateIn(days = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toLocaleDateString('en-CA');
+}
+
+function passedToday(item) {
+  const last = item.lastPassDate?.includes('T') ? new Date(item.lastPassDate).toLocaleDateString('en-CA') : item.lastPassDate;
+  return last === dateIn();
+}
+
 function slugify(text) {
   const slug = String(text || '')
     .normalize('NFC')
@@ -97,7 +132,11 @@ function slugify(text) {
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
   if (!slug) fail('Invalid or empty course slug');
-  return slug;
+  // File systems limit a name to 255 bytes; the hash keeps two long names apart.
+  if (Buffer.byteLength(slug) <= 200) return slug;
+  const chars = Array.from(slug);
+  while (Buffer.byteLength(chars.join('')) > 190) chars.pop();
+  return `${chars.join('').replace(/-+$/, '')}-${crypto.createHash('sha1').update(slug).digest('hex').slice(0, 8)}`;
 }
 
 // Windows tools often prefix files with a byte order mark, which JSON.parse rejects.
@@ -170,7 +209,7 @@ const BOOL_FLAGS = ['force', 'reset', 'local-profile', 'clear-rules', 'resolve',
 
 const VALUE_FLAGS = [
   'root', 'profile-dir', 'style', 'depth', 'rule', 'topic', 'project', 'slug', 'level', 'hours', 'days-per-week',
-  'deadline', 'file', 'week', 'day', 'note', 'summary', 'concept', 'mistake', 'severity', 'id', 'outcome', 'out',
+  'deadline', 'file', 'sequence', 'week', 'day', 'note', 'summary', 'concept', 'mistake', 'severity', 'id', 'outcome', 'out',
 ];
 
 function parseArgs(argv) {
@@ -258,7 +297,7 @@ function computeNextDay(roadmap, progress) {
 
 function loadProfile(paths) {
   const target = fs.existsSync(paths.localProfile) ? paths.localProfile : paths.globalProfile;
-  return { ...defaultProfile(), ...readJson(target), _path: target };
+  return { ...defaultProfile(), ...cleanProfile(readJson(target)), _path: target };
 }
 
 function setProfile(paths, flags) {
@@ -277,8 +316,14 @@ function setProfile(paths, flags) {
       fail(`Unknown style "${flags.style}". Valid: ${Object.keys(STYLE_PRESETS).join(', ')}, custom`);
     }
   }
+  if (flags.sequence) {
+    const steps = flags.sequence.split(',').map((x) => x.trim());
+    if (!isSteps(steps)) fail(`--sequence must be a comma-separated list of: ${STEPS.join(', ')}`);
+    next.sequence = steps;
+    next.style = 'custom';
+  }
   if (flags.depth) {
-    if (!['concise', 'balanced', 'deep'].includes(flags.depth)) {
+    if (!DEPTHS.includes(flags.depth)) {
       fail('--depth must be concise, balanced, or deep');
     }
     next.depth = flags.depth;
@@ -494,21 +539,29 @@ function addMistake(paths, flags) {
   const mistakesPath = path.join(dir, 'mistakes.json');
   const data = readMistakes(mistakesPath, slug);
   const now = new Date().toISOString();
-  const item = {
-    id: `m-${Math.max(0, ...data.items.map((m) => Number(String(m.id).match(/\d+$/)?.[0]) || 0)) + 1}`,
-    topic,
-    concept,
-    mistake,
-    severity,
-    status: 'needs_revision',
-    reviewCount: 0,
-    passStreak: 0,
-    week: flags.week ? parsePositiveInt(flags.week, '--week') : null,
-    day: flags.day ? parsePositiveInt(flags.day, '--day') : null,
-    createdAt: now,
-    lastReviewedAt: null,
-  };
-  data.items.push(item);
+  const same = (x) => String(x).trim().toLowerCase();
+  let item = data.items.find((m) => same(m.concept) === same(concept) && same(m.mistake) === same(mistake));
+  if (item) {
+    // Made again: put it back in revision instead of listing it twice.
+    Object.assign(item, { severity, status: 'needs_revision', passStreak: 0, lastPassDate: null });
+    delete item.recheckOn;
+  } else {
+    item = {
+      id: `m-${Math.max(0, ...data.items.map((m) => Number(String(m.id).match(/\d+$/)?.[0]) || 0)) + 1}`,
+      topic,
+      concept,
+      mistake,
+      severity,
+      status: 'needs_revision',
+      reviewCount: 0,
+      passStreak: 0,
+      week: flags.week ? parsePositiveInt(flags.week, '--week') : null,
+      day: flags.day ? parsePositiveInt(flags.day, '--day') : null,
+      createdAt: now,
+      lastReviewedAt: null,
+    };
+    data.items.push(item);
+  }
   data.updatedAt = now;
   writeJsonAtomic(mistakesPath, data);
   return item;
@@ -530,18 +583,19 @@ function reviewMistake(paths, flags) {
   item.reviewCount = (item.reviewCount || 0) + 1;
   item.lastReviewedAt = now;
   if (outcome === 'pass') {
+    const wasResolved = item.status === 'resolved';
     // Only one pass per calendar day counts, so revision is really spaced.
-    const today = new Date().toLocaleDateString('en-CA');
-    const last = item.lastPassDate?.includes('T')
-      ? new Date(item.lastPassDate).toLocaleDateString('en-CA')
-      : item.lastPassDate;
-    if (last !== today) item.passStreak = (item.passStreak || 0) + 1;
-    item.lastPassDate = today;
-    item.status = flags.resolve || item.passStreak >= 2 ? 'resolved' : 'needs_revision';
+    if (!passedToday(item)) item.passStreak = (item.passStreak || 0) + 1;
+    item.lastPassDate = dateIn();
+    item.status = wasResolved || flags.resolve || item.passStreak >= 2 ? 'resolved' : 'needs_revision';
+    // A newly mastered topic gets one more check in two weeks.
+    if (item.status === 'resolved' && !wasResolved) item.recheckOn = dateIn(14);
+    else if (item.recheckOn <= dateIn()) delete item.recheckOn;
   } else {
     item.passStreak = 0;
     item.lastPassDate = null;
     item.status = 'needs_revision';
+    delete item.recheckOn;
   }
   data.updatedAt = now;
   writeJsonAtomic(mistakesPath, data);
@@ -550,9 +604,10 @@ function reviewMistake(paths, flags) {
 
 function getStatus(paths, flags) {
   const profile = loadProfile(paths);
+  const profileSource = profile._path === paths.localProfile ? 'project' : 'user';
   delete profile._path;
   if (!flags.slug && !fs.existsSync(paths.activePath)) {
-    return { activeCourse: null, profile };
+    return { activeCourse: null, profile, profileSource };
   }
   const slug = resolveSlug(paths, flags.slug);
   const dir = paths.courseDir(slug);
@@ -567,12 +622,23 @@ function getStatus(paths, flags) {
   const completedCount = allDays.filter((d) => doneSet.has(d.key)).length;
   const next = computeNextDay(roadmap, progress);
   const dueMistakes = (mistakes.items || [])
-    .filter((m) => m.status === 'needs_revision')
+    .filter((m) => (m.status === 'needs_revision' && !passedToday(m)) || (m.status === 'resolved' && m.recheckOn <= dateIn()))
     .sort((a, b) => a.reviewCount - b.reviewCount);
+
+  const finished = [...progress.completedDays || []].sort((a, b) => String(a.completedAt).localeCompare(String(b.completedAt)));
+  const last = finished.at(-1);
+  const sessions = readSessions(dir);
+  const recentSessions = finished
+    .map((x) => sessions[`week-${x.week}-day-${x.day}.md`])
+    .filter(Boolean)
+    .slice(-3);
 
   return {
     activeCourse: slug,
     profile,
+    profileSource,
+    lastCompleted: (last && allDays.find((d) => d.week === last.week && d.day === last.day)) || null,
+    recentSessions,
     course,
     stats: {
       completedCount,
@@ -643,6 +709,11 @@ function importBundle(paths, flags) {
     fail('Invalid bundle: unexpected session file');
   }
 
+  const imported = bundle.profile && cleanProfile(bundle.profile);
+  if (bundle.profile && Object.keys(bundle.profile).some((k) => k in PROFILE_FIELDS && !(k in imported))) {
+    fail('Invalid bundle: profile has a field of the wrong type');
+  }
+
   const current = loadProfile(paths)._path;
   const profileKept = fs.existsSync(current) && !flags.force;
   // --force overwrites saved work, so keep a copy first (the bundle may be older).
@@ -658,11 +729,13 @@ function importBundle(paths, flags) {
   let profileError;
   if (bundle.profile && !profileKept) {
     try {
-      writeJsonAtomic(current, bundle.profile);
+      writeJsonAtomic(current, imported);
     } catch (err) {
       profileError = `Profile not saved: ${err.code} writing ${current}`;
     }
   }
+  // The bundle's notes replace the old ones (already backed up above).
+  if (bundle.sessions) fs.rmSync(path.join(dir, 'sessions'), { recursive: true, force: true });
   writeJsonAtomic(path.join(dir, 'course.json'), { ...bundle.course, slug });
   writeJsonAtomic(path.join(dir, 'roadmap.json'), bundle.roadmap || { version: 1, slug, weeks: [] });
   writeJsonAtomic(path.join(dir, 'progress.json'), progress);
@@ -670,13 +743,58 @@ function importBundle(paths, flags) {
   if (sessions.length) fs.mkdirSync(path.join(dir, 'sessions'), { recursive: true });
   for (const [name, text] of sessions) fs.writeFileSync(path.join(dir, 'sessions', name), text, 'utf8');
   writeJsonAtomic(paths.activePath, { slug, updatedAt: new Date().toISOString() });
-  return { imported: slug, profileKept, profileError, backup };
+  const importedRules = profileKept || profileError ? [] : imported?.customRules || [];
+  return { imported: slug, profileKept, profileError, backup, importedRules };
 }
+
+// Text passed as JSON is never read by the shell, so backticks, $ and a leading -- stay as typed.
+function mergeInput(flags) {
+  const input = readJsonInput(flags.file);
+  for (const [key, value] of Object.entries(input)) {
+    if (!VALUE_FLAGS.includes(key) || ['root', 'profile-dir', 'file', 'out'].includes(key)) fail(`Unknown field "${key}" in JSON input`);
+    const values = key === 'rule' ? [].concat(value) : [value];
+    if (!values.every((v) => ['string', 'number'].includes(typeof v))) fail(`"${key}" must be text or a number`);
+    flags[key] = key === 'rule' ? values.map(String) : String(value);
+  }
+}
+
+// Commands that read a file, change it and write it back must run one at a time.
+function withLock(root, run) {
+  const lock = path.join(root, '.lock');
+  fs.mkdirSync(root, { recursive: true });
+  for (const end = Date.now() + 10000; ; ) {
+    try {
+      fs.mkdirSync(lock);
+      break;
+    } catch (err) {
+      // Windows reports EPERM while another process is removing the folder.
+      if (err.code !== 'EEXIST' && err.code !== 'EPERM') throw err;
+      if (Date.now() > end) fail(`Another command holds ${lock}. If none is running, delete that folder.`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+    }
+  }
+  try {
+    return run();
+  } finally {
+    fs.rmdirSync(lock);
+  }
+}
+
+const WRITES = ['profile set', 'course init', 'course switch', 'roadmap set', 'day complete', 'mistake add', 'mistake review', 'import'];
+const JSON_INPUT = ['profile set', 'course init', 'day complete', 'mistake add'];
 
 function main() {
   const { positionals, flags } = parseArgs(process.argv.slice(2));
-  const [group, action] = positionals;
+  const command = positionals.slice(0, 2).join(' ');
+  if (flags.file && JSON_INPUT.includes(command)) mergeInput(flags);
   const paths = resolvePaths(flags);
+  const creates = command === 'course init' || command === 'import';
+  const run = () => runCommand(positionals, flags, paths);
+  const result = WRITES.includes(command) && (creates || fs.existsSync(paths.root)) ? withLock(paths.root, run) : run();
+  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+}
+
+function runCommand([group, action], flags, paths) {
 
   let result;
   if (group === 'profile' && action === 'get') {
@@ -710,8 +828,7 @@ function main() {
       'Usage: learnflow-state.js <profile get|profile set|course init|course list|course switch|roadmap set|day complete|mistake add|mistake review|status|export|import> [--flags]',
     );
   }
-
-  process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+  return result;
 }
 
 if (require.main === module) {

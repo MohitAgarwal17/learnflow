@@ -30,6 +30,9 @@ separately from their courses.
 1. **Show current profile**: run `node "<state>" profile get`.
 2. **Update style** when requested:
    - Preset switch: `node "<state>" profile set --style <preset>`
-   - Custom toggles / rules: `node "<state>" profile set --depth <concise|balanced|deep> --explain-before-code <true|false> --attempt-first <true|false> --hints <true|false> --rule "<custom rule>"`
+   - Custom toggles / rules: `node "<state>" profile set --depth <concise|balanced|deep> --explain-before-code <true|false> --attempt-first <true|false> --hints <true|false>`
+   - A rule in the learner's words: send it as JSON so the shell cannot run it:
+     `node "<state>" profile set --file - <<'EOF'`, then `{"rule":"..."}`, then `EOF`.
+   - A different lesson order: `node "<state>" profile set --sequence <steps>`, a comma-separated list of `what`, `why`, `how`, `parallel-example`, `project-connection`, `student-implementation`, `code-review`, `knowledge-check`, `memory-update`. Use it when they want custom order; the on/off settings alone do not reorder steps.
 3. **Never touch course state**: confirm the updated profile and explicitly note that existing roadmaps and completed days remain intact.
 4. In chat-only tools without disk access, output the updated `profile.json` block so the learner can carry it into future chats.
