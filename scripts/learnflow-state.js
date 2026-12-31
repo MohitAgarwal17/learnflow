@@ -115,11 +115,15 @@ function readJson(filePath, fallback = null) {
 
 // Files written by hand or by another AI tool may leave out empty lists and counters.
 function readProgress(file, slug) {
-  return { version: 1, slug, completedDays: [], ...readJson(file) };
+  const data = { version: 1, slug, ...readJson(file) };
+  data.completedDays ||= [];
+  return data;
 }
 
 function readMistakes(file, slug) {
-  return { version: 1, slug, items: [], ...readJson(file) };
+  const data = { version: 1, slug, ...readJson(file) };
+  data.items ||= [];
+  return data;
 }
 
 function readJsonInput(fileFlag) {
@@ -630,7 +634,7 @@ function importBundle(paths, flags) {
     fail('Invalid bundle: progress.completedDays must be a list of {week, day}');
   }
   if (!Array.isArray(mistakes.items)) fail('Invalid bundle: mistakes.items must be a list');
-  if (fs.existsSync(path.join(dir, 'course.json')) && !flags.force) {
+  if (fs.existsSync(dir) && !flags.force) {
     fail(`Course "${slug}" already exists. Pass --force to replace it with the bundle.`);
   }
 
@@ -640,14 +644,17 @@ function importBundle(paths, flags) {
   }
 
   const current = loadProfile(paths)._path;
-  // --force overwrites saved work, so keep a copy first (the bundle may be older).
-  let backup;
-  if (fs.existsSync(path.join(dir, 'course.json'))) {
-    backup = path.join(paths.root, 'backups', `${slug}-${Date.now()}`);
-    fs.cpSync(dir, backup, { recursive: true });
-    if (fs.existsSync(current)) fs.copyFileSync(current, path.join(backup, 'profile.json'));
-  }
   const profileKept = fs.existsSync(current) && !flags.force;
+  // --force overwrites saved work, so keep a copy first (the bundle may be older).
+  const replacesCourse = fs.existsSync(dir);
+  const replacesProfile = bundle.profile && !profileKept && fs.existsSync(current);
+  let backup;
+  if (replacesCourse || replacesProfile) {
+    backup = path.join(paths.root, 'backups', `${slug}-${Date.now()}`);
+    fs.mkdirSync(backup, { recursive: true });
+    if (replacesCourse) fs.cpSync(dir, backup, { recursive: true });
+    if (replacesProfile) fs.copyFileSync(current, path.join(backup, 'profile.json'));
+  }
   let profileError;
   if (bundle.profile && !profileKept) {
     try {

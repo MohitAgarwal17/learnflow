@@ -433,5 +433,18 @@ test('import --force backs up the old course and saves a clean slug', () => {
   const { id } = cli(['mistake', 'add', '--topic', 'a', '--concept', 'b', '--mistake', 'c']);
   fs.writeFileSync(path.join(dir, 'mistakes.json'), JSON.stringify({ items: [{ id }] }));
   assert.equal(cli(['mistake', 'review', '--id', id, '--outcome', 'fail']).reviewCount, 1);
+
+  // A new course still backs up the profile it replaces.
+  cli(['profile', 'set', '--rule', 'keep me']);
+  const other = { course: { slug: 'other', topic: 'a', project: 'b' }, profile: { style: 'socratic' } };
+  const saved = cli(['import', '--file', '-', '--force'], JSON.stringify(other)).backup;
+  assert.match(fs.readFileSync(path.join(saved, 'profile.json'), 'utf8'), /keep me/);
+
+  // A folder without course.json is still saved work, and null lists are like missing ones.
+  fs.rmSync(path.join(dir, 'course.json'));
+  assert.throws(() => cli(['import', '--file', '-'], bundle), /already exists/);
+  cli(['import', '--file', '-', '--force'], bundle);
+  fs.writeFileSync(path.join(dir, 'progress.json'), '{"completedDays":null}');
+  cli(['roadmap', 'set', '--file', '-'], '{"weeks":[{"week":1,"days":[{"day":1,"title":"A"}]}]}');
   fs.rmSync(root, { recursive: true, force: true });
 });
