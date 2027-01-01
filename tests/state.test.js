@@ -460,3 +460,40 @@ test('import --force backs up the old course and saves a clean slug', () => {
   cli(['roadmap', 'set', '--file', '-'], '{"weeks":[{"week":1,"days":[{"day":1,"title":"A"}]}]}');
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+for (const [label, invalidRoadmap, expectedError] of [
+  ['week', { weeks: [{ week: 1, days: [{ day: 1, title: 'A' }] }, null] }, /Roadmap week entry 2 must be an object/],
+  ['day', { weeks: [{ week: 1, days: [{ day: 1, title: 'A' }, null] }] }, /Week 1 day entry 2 must be an object/],
+]) {
+  test(`null roadmap ${label} reports its location without changing saved state`, () => {
+    const env = makeEnv();
+    try {
+      runCli(['course', 'init', '--slug', 'demo', '--topic', 'A', '--project', 'B'], env);
+      const args = [cli, 'roadmap', 'set', '--file', '-', '--root', env.root, '--profile-dir', env.profileDir];
+      const initial = { weeks: [{ week: 1, days: [{ day: 1, title: 'A' }, { day: 2, title: 'B' }] }] };
+      execFileSync(process.execPath, args, { input: JSON.stringify(initial), encoding: 'utf8' });
+      runCli(['day', 'complete', '--week', '1', '--day', '1'], env);
+      const course = path.join(env.root, 'courses', 'demo');
+      const files = ['course.json', 'roadmap.json', 'progress.json'];
+      const before = files.map(file => fs.readFileSync(path.join(course, file)));
+      const names = fs.readdirSync(course).sort();
+
+      let error;
+      try {
+        execFileSync(process.execPath, [...args, '--deadline', 'new deadline'], {
+          input: JSON.stringify(invalidRoadmap), encoding: 'utf8', stdio: 'pipe',
+        });
+      } catch (err) {
+        error = err;
+      }
+      assert.deepEqual(files.map(file => fs.readFileSync(path.join(course, file))), before);
+      assert.deepEqual(fs.readdirSync(course).sort(), names);
+      assert.ok(error, 'invalid roadmap must fail');
+      assert.equal(error.status, 1);
+      assert.match(error.stderr, expectedError);
+      assert.equal(error.stdout, '');
+    } finally {
+      fs.rmSync(env.base, { recursive: true, force: true });
+    }
+  });
+}
