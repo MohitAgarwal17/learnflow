@@ -497,3 +497,14 @@ for (const [label, invalidRoadmap, expectedError] of [
     }
   });
 }
+
+test('--help and help print usage and exit 0, while unknown options still fail', () => {
+  for (const arg of ['--help', 'help']) {
+    const out = execFileSync(process.execPath, [cli, arg], { encoding: 'utf8' });
+    assert.match(out, /^Usage: learnflow-state\.js /);
+  }
+  assert.throws(
+    () => execFileSync(process.execPath, [cli, '--bogus'], { encoding: 'utf8', stdio: 'pipe' }),
+    (err) => err.status === 1 && /Unknown option --bogus/.test(err.stderr),
+  );
+});
