@@ -400,6 +400,18 @@ test('files written by another tool: same-day pass and new ids stay correct', ()
   assert.equal(JSON.parse(run(['mistake', 'add', '--topic', 'a', '--concept', 'b', '--mistake', 'd'])).id, 'm-3');
 });
 
+test('status treats a missing review count as zero', () => {
+  const { env, run } = setup();
+  const file = path.join(env.root, 'courses', 'j', 'mistakes.json');
+  fs.writeFileSync(file, JSON.stringify({ items: [
+    { id: 'm-3', status: 'needs_revision', reviewCount: 3 },
+    { id: 'm-missing', status: 'needs_revision' },
+    { id: 'm-1', status: 'needs_revision', reviewCount: 1 },
+  ] }));
+  const status = JSON.parse(run(['status']));
+  assert.deepEqual(status.dueMistakes.map((item) => item.id), ['m-missing', 'm-1', 'm-3']);
+});
+
 test('an unwritable profile folder gives a clear way out', () => {
   const { env, run } = setup();
   // A file where the folder should be makes every write fail, on any OS.
