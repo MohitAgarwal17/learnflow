@@ -55,6 +55,23 @@ lists in `README.md`, `INSTALL.md`, `AGENTS.md` and `skills/learnflow-help/SKILL
 3. Commit with a short prefix: `fix:`, `feat:`, `docs:` or `test:`.
 4. Push and open a pull request. Say what was wrong and how you checked the fix.
 
-Found a bug? Open an issue with the command you ran, what you expected and what happened.
+Found a bug? Use the **Bug report** form under New issue.
+
+## Specs
+
+`openspec/specs/` says what LearnFlow must do, one folder per area. Read the area you are changing first.
+
+- **Bug fix** (the spec is right, the code is not): fix it and add a test.
+- **Behaviour change:** first add a proposal under `openspec/changes/<name>/` with [OpenSpec](https://github.com/Fission-AI/OpenSpec), and agree it in an issue.
+
+The OpenSpec CLI needs a newer Node.js than this project; see its README. It is only needed for proposals and for checking specs:
+
+```bash
+npx @fission-ai/openspec@2.4.1 validate --specs --strict
+```
+
+## Testing by hand
+
+Install LearnFlow in your assistant ([INSTALL.md](INSTALL.md)), then in an empty folder: start a course, finish one day, run `/learnflow-test`, and open a new chat and type `/learnflow`. It should resume at day 2. Report anything else with the bug form.
 
 Contributions are released under the [MIT License](LICENSE).

@@ -1,0 +1,5 @@
+schema: spec-driven
+context: |
+  LearnFlow is Markdown skills plus one Node 18+ script, scripts/learnflow-state.js.
+  No dependencies. Never lose learner data. Accept hand-edited, incomplete JSON.
+  Skills must let the learner write the core code first. See CONTRIBUTING.md.

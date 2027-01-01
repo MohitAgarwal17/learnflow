@@ -62,3 +62,5 @@ Claude Code:
 
 - See [examples/spring-boot-code-judge/](examples/spring-boot-code-judge/) for a complete sample state (Spring Boot + Async Code Judge).
 - Run `npm test`. To help out, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+New here? Start with a [good first issue](https://github.com/MohitAgarwal17/learnflow/contribute). The behaviour is specified in [openspec/specs/](openspec/specs/).
