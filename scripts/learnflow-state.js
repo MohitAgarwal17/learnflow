@@ -623,7 +623,7 @@ function getStatus(paths, flags) {
   const next = computeNextDay(roadmap, progress);
   const dueMistakes = (mistakes.items || [])
     .filter((m) => (m.status === 'needs_revision' && !passedToday(m)) || (m.status === 'resolved' && m.recheckOn <= dateIn()))
-    .sort((a, b) => a.reviewCount - b.reviewCount);
+    .sort((a, b) => (a.reviewCount || 0) - (b.reviewCount || 0));
 
   const finished = [...progress.completedDays || []].sort((a, b) => String(a.completedAt).localeCompare(String(b.completedAt)));
   const last = finished.at(-1);
