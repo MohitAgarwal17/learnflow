@@ -41,3 +41,28 @@ test('package.json files entries exist on disk', () => {
     assert.ok(fs.existsSync(path.join(root, entry)), `package.json files entry missing: ${entry}`);
   }
 });
+
+test('all versioned manifests share the package.json version', () => {
+  // .kimi-plugin/plugin.json carries no version field, so it is excluded.
+  const manifests = [
+    'plugin.json',
+    'gemini-extension.json',
+    '.claude-plugin/plugin.json',
+    '.codex-plugin/plugin.json',
+    '.devin-plugin/plugin.json',
+    '.qoder-plugin/plugin.json',
+  ];
+  const expected = JSON.parse(
+    fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
+  ).version;
+  assert.ok(expected, 'package.json is missing a version');
+
+  for (const rel of manifests) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
+    assert.equal(
+      manifest.version,
+      expected,
+      `${rel} version ${manifest.version} does not match package.json version ${expected}`,
+    );
+  }
+});
