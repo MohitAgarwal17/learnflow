@@ -205,7 +205,10 @@ function parsePositiveNum(val, flagName) {
   return n;
 }
 
-const BOOL_FLAGS = ['force', 'reset', 'local-profile', 'clear-rules', 'resolve', 'explain-before-code', 'attempt-first', 'hints'];
+const USAGE =
+  'Usage: learnflow-state.js <profile get|profile set|course init|course list|course switch|roadmap set|day complete|mistake add|mistake review|status|export|import> [--flags]';
+
+const BOOL_FLAGS = ['help', 'force', 'reset', 'local-profile', 'clear-rules', 'resolve', 'explain-before-code', 'attempt-first', 'hints'];
 
 const VALUE_FLAGS = [
   'root', 'profile-dir', 'style', 'depth', 'rule', 'topic', 'project', 'slug', 'level', 'hours', 'days-per-week',
@@ -791,6 +794,10 @@ const JSON_INPUT = ['profile set', 'course init', 'day complete', 'mistake add']
 
 function main() {
   const { positionals, flags } = parseArgs(process.argv.slice(2));
+  if (flags.help || positionals[0] === 'help') {
+    process.stdout.write(`${USAGE}\n`);
+    return;
+  }
   const command = positionals.slice(0, 2).join(' ');
   if (flags.file && JSON_INPUT.includes(command)) mergeInput(flags);
   const paths = resolvePaths(flags);
@@ -830,9 +837,7 @@ function runCommand([group, action], flags, paths) {
   } else if (group === 'import') {
     result = importBundle(paths, flags);
   } else {
-    fail(
-      'Usage: learnflow-state.js <profile get|profile set|course init|course list|course switch|roadmap set|day complete|mistake add|mistake review|status|export|import> [--flags]',
-    );
+    fail(USAGE);
   }
   return result;
 }
