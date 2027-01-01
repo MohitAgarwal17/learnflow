@@ -33,6 +33,11 @@ To contribute, fork the repo on GitHub and clone your fork instead.
 - **Test behaviour changes.** A bug fix comes with a test that fails without it.
 - **Teach, don't solve.** Skills must let the learner write the core code first.
 
+## Claiming an issue
+
+Comment on the issue and wait to be assigned before opening a pull request. One open issue per person.
+AI tools are fine. Say that you used one, and be ready to explain your change.
+
 ## Common changes
 
 **Editing `AGENTS.md`:** copy the same text into `rules/AGENTS.md`, `.agents/rules/learnflow.md`,
