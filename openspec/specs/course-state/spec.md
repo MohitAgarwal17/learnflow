@@ -24,7 +24,7 @@ The script SHALL use the nearest parent folder that has `.learnflow/courses`, wi
 - **THEN** that course is reported
 
 ### Requirement: Writes run one at a time
-Commands that change saved state SHALL hold a lock while they run.
+Commands that change course files SHALL hold a per-project lock while they run.
 
 #### Scenario: Lock already held
 - **WHEN** the lock stays held for 10 seconds
