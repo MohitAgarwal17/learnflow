@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in LearnFlow did not work
+labels: [bug]
+body:
+  - type: dropdown
+    id: assistant
+    attributes:
+      label: Assistant
+      options: [Claude Code, Codex, Gemini CLI, Qwen Code, Antigravity, Cursor, Windsurf, Cline, GitHub Copilot, OpenCode, Kimi Code, Qoder, Devin, Web chat (ChatGPT / Claude / Gemini), Other]
+    validations:
+      required: true
+  - type: input
+    id: assistant-version
+    attributes:
+      label: Assistant version and model
+      placeholder: "Codex 0.179.0, model name"
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and shell
+      placeholder: "Windows 11, PowerShell"
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: LearnFlow version
+      description: '"version" in package.json or in your assistant''s plugin list. If you copied files by hand, give the commit or date.'
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you type or run?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened?
+      description: Paste any error. Remove personal details from notes and file paths.
+    validations:
+      required: true
