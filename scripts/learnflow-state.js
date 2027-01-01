@@ -429,12 +429,18 @@ function validateRoadmapPayload(payload) {
     fail('Roadmap JSON must include a non-empty "weeks" array');
   }
   const seen = new Set();
-  for (const w of payload.weeks) {
+  for (const [weekIndex, w] of payload.weeks.entries()) {
+    if (!w || typeof w !== 'object' || Array.isArray(w)) {
+      fail(`Roadmap week entry ${weekIndex + 1} must be an object`);
+    }
     const weekNum = parsePositiveInt(w.week, 'week.week');
     if (!Array.isArray(w.days) || w.days.length === 0) {
       fail(`Week ${weekNum} must have a non-empty "days" array`);
     }
-    for (const d of w.days) {
+    for (const [dayIndex, d] of w.days.entries()) {
+      if (!d || typeof d !== 'object' || Array.isArray(d)) {
+        fail(`Week ${weekNum} day entry ${dayIndex + 1} must be an object`);
+      }
       const dayNum = parsePositiveInt(d.day, `week ${weekNum} day.day`);
       const key = `W${weekNum}D${dayNum}`;
       if (seen.has(key)) fail(`Duplicate roadmap entry: Week ${weekNum} Day ${dayNum}`);
