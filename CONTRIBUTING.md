@@ -35,8 +35,9 @@ To contribute, fork the repo on GitHub and clone your fork instead.
 
 ## Claiming an issue
 
-Comment on the issue and wait to be assigned before opening a pull request. One open issue per person.
-AI tools are fine. Say that you used one, and be ready to explain your change.
+- Comment on the issue and wait to be assigned before opening a pull request.
+- One open issue per person.
+- AI tools are fine. Say that you used one, and be ready to explain your change.
 
 ## Common changes
 
