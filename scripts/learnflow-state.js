@@ -513,7 +513,8 @@ function completeDay(paths, flags) {
   const progressPath = path.join(dir, 'progress.json');
   const progress = readProgress(progressPath, slug);
   const now = new Date().toISOString();
-  const existing = progress.completedDays.find((x) => x.week === week && x.day === day);
+  // Hand-written progress may store the numbers as text.
+  const existing = progress.completedDays.find((x) => Number(x.week) === week && Number(x.day) === day);
   if (existing) {
     existing.completedAt = now;
     if (flags.note !== undefined) existing.note = flags.note;
