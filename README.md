@@ -4,6 +4,8 @@
 
 LearnFlow is a portable, local-first AI plugin structured like [Ponytail](https://github.com/DietrichGebert/ponytail): one set of `skills/` + `AGENTS.md` instructions, thin adapters for major AI assistants, and a zero-dependency Node.js state helper (`scripts/learnflow-state.js`) so your learning history never gets overwritten when you open a new chat or switch your teaching style.
 
+If LearnFlow helps you, please support it with a ⭐ [star on GitHub](https://github.com/MohitAgarwal17/learnflow) so it can reach more learners.
+
 ## Default learning loop (`concept-first`)
 
 1. **What** are we learning?
