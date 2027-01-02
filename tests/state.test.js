@@ -461,6 +461,29 @@ test('import --force backs up the old course and saves a clean slug', () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+test('completing a day saved as text updates it instead of adding it twice', () => {
+  const env = makeEnv();
+  try {
+    runCli(['course', 'init', '--slug', 'demo', '--topic', 'A', '--project', 'B'], env);
+    const roadmapFile = path.join(env.base, 'roadmap.json');
+    fs.writeFileSync(roadmapFile, JSON.stringify({
+      weeks: [{ week: 1, days: [{ day: 1, title: 'A' }, { day: 2, title: 'B' }] }],
+    }));
+    runCli(['roadmap', 'set', '--file', roadmapFile], env);
+    const progressFile = path.join(env.root, 'courses', 'demo', 'progress.json');
+    fs.writeFileSync(progressFile, '{"completedDays":[{"week":"1","day":"1","note":"keep me"}]}');
+
+    const { next } = runCli(['day', 'complete', '--week', '1', '--day', '1'], env);
+    assert.equal(next.day, 2);
+    const { completedDays } = JSON.parse(fs.readFileSync(progressFile, 'utf8'));
+    assert.equal(completedDays.length, 1);
+    assert.equal(completedDays[0].note, 'keep me');
+    assert.ok(completedDays[0].completedAt);
+  } finally {
+    fs.rmSync(env.base, { recursive: true, force: true });
+  }
+});
+
 for (const [label, invalidRoadmap, expectedError] of [
   ['week', { weeks: [{ week: 1, days: [{ day: 1, title: 'A' }] }, null] }, /Roadmap week entry 2 must be an object/],
   ['day', { weeks: [{ week: 1, days: [{ day: 1, title: 'A' }, null] }] }, /Week 1 day entry 2 must be an object/],
